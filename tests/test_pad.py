@@ -35,12 +35,15 @@ class PadTest(unittest.TestCase):
         self.pad.up(pointer, start + for_)
 
     def test_everything_fits_without_overlap(self):
-        for mirrored in (False, True):
-            self.pad.place(10, 5, 420, 260, mirrored)
-            boxes = [*self.pad.boxes, self.pad.surface, self.pad.wheel_box]
+        for width in (330, 420, 700):
+            self.pad.place(10, 5, width, 260)
+            (x, y, w, h), (wx, wy, ww, wh) = self.pad.surface, self.pad.wheel_box
+            self.assertAlmostEqual(wx + ww / 2, x + w / 2)  # between the two clicks
+            self.assertTrue(x + 40 < wx and wx + ww < x + w - 40 and wy >= self.pad.bar and wy + wh <= y + h + .01)
+            boxes = [*self.pad.boxes, self.pad.surface]
             for i, a in enumerate(boxes):
                 self.assertGreater(a[2], 30)
-                self.assertTrue(10 <= a[0] and a[0] + a[2] <= 430.01 and 5 <= a[1] and a[1] + a[3] <= 265.01)
+                self.assertTrue(10 <= a[0] and a[0] + a[2] <= 10.01 + width and 5 <= a[1] and a[1] + a[3] <= 265.01)
                 for b in boxes[i + 1:]:
                     self.assertFalse(a[0] < b[0] + b[2] - .01 and b[0] < a[0] + a[2] - .01 and a[1] < b[1] + b[3] - .01 and b[1] < a[1] + a[3] - .01)
 
@@ -112,9 +115,9 @@ class PadTest(unittest.TestCase):
 
     def test_the_wheel_turns_and_goes_on(self):
         x, y, w, h = self.pad.wheel_box
-        self.pad.down(x + 5, 200, "a", 0)
-        for step in range(1, 9):
-            self.pad.moved(x + 5, 200 - step * NOTCH, "a", step * .015)
+        self.pad.down(x + 5, 290, "a", 0)
+        for step in range(1, 9):  # far above the wheel, and it still turns
+            self.pad.moved(x + 5, 290 - step * NOTCH, "a", step * .015)
         turned = sum(m[1] for m in self.mouse.take())
         self.assertEqual(turned, 8 * 120)
         self.assertTrue(self.pad.up("a", .121))
@@ -123,7 +126,7 @@ class PadTest(unittest.TestCase):
             seconds += 1 / 60
         self.assertTrue(.5 < seconds < 4, seconds)
         self.assertGreater(sum(m[1] for m in self.mouse.take()), 120 * 5)
-        self.pad.down(x + 5, 200, "a", 9)
+        self.pad.down(x + 5, 290, "a", 9)
         self.pad.up("a", 9.05)
         self.assertEqual(self.mouse.take(), [("press", "middle")])
 

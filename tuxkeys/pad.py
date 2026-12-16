@@ -1,15 +1,16 @@
 """The touchpad beside the keys: what the fingers do to the mouse. No GTK here, so it can be tested alone.
 
-    +---+------------------+-----+---+
-    | 1 |                  |     | 5 |
-    +---+     surface      |wheel+---+
-    | 2 |                  |     | 6 |
-    +---+---------+--------+     +---+
-    | 3 |  left   | right  |     | 7 |
-    | 4 |  click  | click  |     | 8 |
-    +---+---------+--------+-----+---+
+    +---+---------------------------+---+
+    | 1 |                           | 5 |
+    +---+          surface          +---+
+    | 2 |                           | 6 |
+    +---+---------------------------+---+
+    | 3 |   left    | w |   right   | 7 |
+    | 4 |   click   | h |   click   | 8 |
+    +---+---------------------------+---+
 
-On the left side of the screen everything is mirrored, so that the wheel stays next to the keys' far edge.
+The wheel is between the two clicks, like on a mouse: one finger for each of the three. A finger that
+starts on it may go on over the surface, so there is room to turn it.
 """
 import math
 
@@ -20,7 +21,7 @@ MOUSE = ("left", "right", "middle", "back", "forward")
 ACTIONS = ("", *MOUSE, "double", "lock", "fine", "keys")
 TAP_TIME, TAP_AGAIN, TAP_SLOP = .20, .26, 9    # seconds, seconds, pixels
 CLICK = 28                                      # ms a click lasts: some games miss anything shorter
-CLICK_BAR = .24                                 # share of the surface that clicks at once, for holding and dragging
+CLICK_BAR = .30                                 # share of the surface that clicks at once, for holding and dragging
 NOTCH, NOTCH_UNITS = 20, 120                    # pixels of finger and kernel units for each step of the wheel
 FRICTION, SLOWEST, FASTEST = 2.4, 26, 5200      # of the wheel left spinning: per second, pixels per second
 FINGERS_PER_NOTCH = 26                          # pixels of two fingers for each step
@@ -91,14 +92,12 @@ class Pad:
 
     # ---- where ------------------------------------------------------------
 
-    def place(self, x, y, width, height, mirrored=False, gap=3):
+    def place(self, x, y, width, height, gap=3):
         self.box = (x, y, width, height)
         column = max(34, min(74, width * .155))
-        turn = max(30, min(38, width * .08))     # the wheel is drawn smaller than this: fingers are not
-        middle = width - 2 * column - turn - 2 * gap
-        left = x + column + gap + (turn + gap if mirrored else 0)
-        self.surface = (left, y, middle - gap, height)
-        self.wheel_box = (x + column + gap if mirrored else left + middle, y, turn, height)
+        self.surface = (x + column + gap, y, width - 2 * (column + gap), height)
+        turn = max(36, min(56, self.surface[2] * .18))      # the wheel is drawn smaller than this: fingers are not
+        self.wheel_box = (x + (width - turn) / 2, self.bar, turn, y + height - self.bar)
         tall = height / 4
         self.boxes = [(x + (width - column if index > 3 else 0), y + index % 4 * tall, column, tall) for index in range(BUTTONS)]
 

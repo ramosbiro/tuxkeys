@@ -28,7 +28,7 @@ from .scroller import SLOP, Cards, Scroller, Stickers, draw_emoji  # noqa: E402
 
 FRAME, HANDLE, EDGE = 12, 20, 9   # floating keyboard: room for the corner grips, top bar, other sides
 CORNER, GRIPS = 34, 3000          # size of a corner grip, and for how long they show (ms)
-PAD_SHARE, PAD_LEAST = .31, 330     # share of the keyboard for the touchpad; narrower than this, it gets half
+PAD_SHARE, PAD_LEAST = .34, 350     # share of the keyboard for the touchpad; narrower than this, it gets half
 LEAST_KEY, THUMB_PANE = 33, .37    # narrowest useful key in pixels; share of the screen for each thumb
 LONG_PRESS = 400                  # ms, less than any key repeat delay
 SLIDE = .18                       # seconds for the emoji to leave the bar
@@ -320,7 +320,7 @@ class KeyboardWindow(Gtk.Window):
             return
         if side:  # in two halves, the touchpad takes the place of one of them
             wide = pane if self.split else inner - typing - self.unit * .12
-            self.pad.place(pad if side == "left" else pad + inner - wide, y, wide, height - pad - y, mirrored=side == "left", gap=max(2, config["spacing"]))
+            self.pad.place(pad if side == "left" else pad + inner - wide, y, wide, height - pad - y, gap=max(2, config["spacing"]))
         widest = max(sum(key.weight for key in row) for row in rows)
         start = pad + (inner - typing if side == "left" and not self.split else 0)
         for row, weight in zip(rows, weights):
@@ -1220,40 +1220,41 @@ class KeyboardWindow(Gtk.Window):
 
     def _draw_pad(self, cr, colors, clip):
         pad, size = self.pad, min(self.unit * .30, self.pad.boxes[0][2] * .30)
-        if not any(b[0] < clip[2] and b[0] + b[2] > clip[0] and b[1] < clip[3] and b[1] + b[3] > clip[1] for b in (pad.box,)):
-            return
-        wheel = pad.wheel_box
-        if clip[2] <= wheel[0] + wheel[2] + 3 and clip[0] >= wheel[0] - 3:  # only the wheel turned
-            self._draw_wheel(cr, colors)
-            return
+
+        def seen(box):
+            return box[0] < clip[2] and box[0] + box[2] > clip[0] and box[1] < clip[3] and box[1] + box[3] > clip[1]
         for index, box in enumerate(pad.boxes):
+            if not seen(box):
+                continue
             x, y, w, h = self._pad_part(cr, box, colors, pad.pressed(index))
             action, macro = pad.actions[index]
             if action == "keys":
                 self._text(cr, " ".join(self.macro_name(step) for step in macro), x + w / 2, y + h / 2, self.unit * .25, colors["text"], w * .88)
             else:
                 self._icon(cr, "pad_" + action if action else "plus", x + w / 2, y + h / 2, size, colors["text" if action else "soft"])
+        if not seen(pad.surface):
+            return
         x, y, w, h = self._pad_part(cr, pad.surface, colors, False, "key")
-        for side, left in (("left", x), ("right", x + w / 2)):
+        click = (w - pad.wheel_box[2]) / 2
+        for side, left in (("left", x), ("right", x + w - click)):
             if pad.clicking(side) or side == "left" and pad.locked:
                 cr.save()
                 theme.rounded(cr, x, y, w, h, self.unit * self.config["corners"] / 100)
                 cr.clip()
-                cr.rectangle(left, pad.bar, w / 2, h)
+                cr.rectangle(left, pad.bar, click, h)
                 cr.set_source_rgba(*colors["accent"], .34)
                 cr.fill()
                 cr.restore()
-            self._icon(cr, "pad_" + side, left + w / 4, pad.bar + (y + h - pad.bar) / 2, size, colors["soft"])
+            self._icon(cr, "pad_" + side, left + click / 2, pad.bar + (y + h - pad.bar) / 2, size, colors["soft"])
         cr.set_source_rgba(*colors["line"], 1)
         cr.rectangle(x + w * .04, pad.bar, w * .92, 1)
-        cr.rectangle(x + w / 2, pad.bar + h * .05, 1, h * .14)
         cr.fill()
         self._draw_wheel(cr, colors)
 
     def _draw_wheel(self, cr, colors):
         """As small as the one of a mouse, and quiet until it turns. The ridges crowd together where it curves away."""
         x, y, w, h = self.pad.wheel_box
-        wide, tall, ridges = min(13, w * .42), min(h * .34, 92), 9
+        wide, tall, ridges = min(14, w * .36), min(h * .78, 92), 9
         left, top, turning = x + (w - wide) / 2, y + (h - tall) / 2, self.pad.turning
         cr.save()
         theme.rounded(cr, left, top, wide, tall, wide / 2)
