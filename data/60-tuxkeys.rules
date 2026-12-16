@@ -1,0 +1,2 @@
+# Lets the person sitting at this computer create a virtual keyboard
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
