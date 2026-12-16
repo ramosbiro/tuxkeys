@@ -385,6 +385,7 @@ class SettingsWindow(Gtk.Window):
                              self._switch(_("function_row"), config["function_row"], lambda v: self._place(function_row=v)),
                              self._switch(_("show_shift"), config["show_shift"], lambda v: self._look(show_shift=v)),
                              self._switch(_("show_altgr"), config["show_altgr"], lambda v: self._look(show_altgr=v)),
+                             self._switch(_("game"), config["game"], self.keyboard.set_game),
                              self._switch(_("enlarge"), config["enlarge"], lambda v: self._look(enlarge=v)),
                              self._switch(_("hold_accents"), config["hold_accents"], lambda v: config.change(hold_accents=v)),
                              self._switch(_("swipe_space"), config["swipe_space"], lambda v: config.change(swipe_space=v))), False, False, 0)

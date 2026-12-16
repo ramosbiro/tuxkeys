@@ -11,6 +11,7 @@ MODIFIERS = ("LEFTCTRL", "LEFTMETA", "LEFTALT", "RIGHTALT", "LEFTSHIFT")
 class Board:
     def __init__(self, device):
         self.device = device
+        self.direct = False     # games: every key is simply down while touched
         self.latched = []       # modifiers waiting for the next key
         self._held = {}         # pointer -> [modifier, used]
         self._active = {}       # pointer -> key name
@@ -33,8 +34,16 @@ class Board:
     def is_pressed(self, name):
         return name in self._active.values() or self.canonical(name) in [m for m, _ in self._held.values()]
 
+    def holds(self, pointer):
+        return self._active.get(pointer)
+
     def press(self, name, pointer=0):
         self.release(pointer)
+        if self.direct:
+            if name != "LEFTMETA":  # it would leave the game
+                self.device.press(KEYS[name])
+                self._active[pointer] = name
+            return
         if self.canonical(name) in MODIFIERS:
             self._held[pointer] = [self.canonical(name), False]
             return
@@ -73,7 +82,9 @@ class Board:
             else:
                 self.latched.append(modifier)
         elif pointer in self._active:
-            self.device.release(KEYS[self._active.pop(pointer)])
+            name = self._active.pop(pointer)
+            if name not in self._active.values():
+                self.device.release(KEYS[name])
             if not self._active:
                 self._lift_all()
 

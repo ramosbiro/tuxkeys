@@ -30,11 +30,13 @@ TAP = 130                         # ms: after this a touched space bar is held, 
 EMOJI_ROW, SHORT_ROW = .86, .74   # height of these rows compared with a letter row
 SYMBOLS = "←↑↓→❖⌫⇧☰↵␣⇤⇥⇇⇉"
 TOOLS = (("full", "full"), ("float", "float"), ("split", "split"), ("one_hand", "hand"),
-         ("resize", "resize"), ("edit", "edit"), ("undo", "undo"), ("redo", "redo"),
+         ("resize", "resize"), ("edit", "edit"), ("undo", "undo"), ("game", "game"),
          ("themes", "theme"), ("clipboard", "clipboard"), ("settings", "settings"), ("about", "heart"))
 EDIT = ((("HOME", "⇤"), ("UP", "↑"), ("END", "⇥"), ("@edit:all", "select_all"), ("@edit:copy", "copy")),
         (("LEFT", "←"), ("@edit:select", "select"), ("RIGHT", "→"), ("@edit:cut", "cut"), ("@edit:paste", "paste")),
         (("@edit:word_left", "⇇"), ("DOWN", "↓"), ("@edit:word_right", "⇉"), ("@edit:undo", "undo"), ("BACKSPACE", "⌫")))
+GAME = {**dict.fromkeys(("W", "A", "S", "D", "UP", "LEFT", "DOWN", "RIGHT"), 1),  # by position: ZQSD on a French keyboard
+        **dict.fromkeys(("Q", "E", "R", "F", "SPACE", "LEFTSHIFT", "LEFTCTRL", "TAB", "ESC", "1", "2", "3", "4", "5"), .4)}
 MOVES = ("HOME", "END", "UP", "DOWN", "LEFT", "RIGHT")
 
 
@@ -65,7 +67,7 @@ class KeyboardWindow(Gtk.Window):
         if self.layered:
             GtkLayerShell.init_for_window(self)
             GtkLayerShell.set_namespace(self, "tuxkeys")
-            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.TOP)
+            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)  # above full-screen games and videos
             GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.NONE)
         else:
             self.set_type_hint(Gdk.WindowTypeHint.DOCK)
@@ -84,6 +86,7 @@ class KeyboardWindow(Gtk.Window):
         self.connect("hide", lambda *_a: self._hidden())
         self.connect("delete-event", lambda *_a: self.hide() or True)
         Gdk.Keymap.get_for_display(self.get_display()).connect("state-changed", lambda *_a: self.area.queue_draw())
+        self.board.direct = config["game"]
         self.place()
 
     # ---- placement -------------------------------------------------------
@@ -99,12 +102,24 @@ class KeyboardWindow(Gtk.Window):
         return self.config["place"] == "split" and not self.panel
 
     @property
+    def _see_through(self):
+        """Split over a game, the game shows behind the keys."""
+        return .42 if self.split and self.config["game"] else 1
+
+    @property
     def floating(self):
         return self.config["place"] == "float"
 
     def set_place(self, place):
         self.config.change(place=place)
         self.place()
+
+    def set_game(self, active):
+        self.config.change(game=active)
+        self.board.cancel()
+        self.board.direct = active
+        self._measure()
+        self.area.queue_draw()
 
     def restyle(self):
         """After any change of look. Cheap enough to follow a slider."""
@@ -221,6 +236,8 @@ class KeyboardWindow(Gtk.Window):
         self.level = geometry.level_for(pane * (2 if self.split else 1), LEAST_KEY) if not self.split else geometry.PHONE
         if self.level == geometry.WHOLE:
             rows = geometry.rows(standard, config["function_row"])
+        elif config["game"] and self.split:
+            rows = geometry.game_rows()
         elif self.level == geometry.SMALL:
             rows = geometry.small_rows(standard)
         else:
@@ -473,6 +490,10 @@ class KeyboardWindow(Gtk.Window):
             if not hit:
                 return
             key = hit[4]
+            if self.config["game"] and not self.panel and not key.name.startswith("@"):
+                self.board.press(key.name, pointer)
+                self._refresh(hit)
+                return
             if key.name.startswith("@"):
                 self.actions[pointer] = key.name
                 if key.name == "@layout":
@@ -480,17 +501,22 @@ class KeyboardWindow(Gtk.Window):
                         self._long_layout(pointer)
                     else:
                         self._wait(self._long_layout, pointer)
-            elif key.name == "SPACE" and self.config["swipe_space"] and not self.space:
+            elif key.name == "SPACE" and self.config["swipe_space"] and not self.config["game"] and not self.space:
                 self.space = [pointer, x, GLib.timeout_add(TAP, self._hold_space), False]
             else:
                 if self.selecting and key.name in MOVES:
                     self.board.latched = ["LEFTSHIFT"]
                 self.board.press(key.name, pointer)
-                if key.kind == "char" and self.config["hold_accents"] and not set(self.board.wanted()) - {"LEFTSHIFT"}:
+                if key.kind == "char" and self.config["hold_accents"] and not self.config["game"] and not set(self.board.wanted()) - {"LEFTSHIFT"}:
                     shown = self._shown(key)
                     if accents.related(shown):
                         self._wait(self._open_accents, hit, shown, pointer)
         self.area.queue_draw()
+
+    def _refresh(self, hit):
+        """Games: the less there is to draw, the sooner the next touch is read."""
+        x, y = hit[0] + self._origin[0], hit[1] + self._origin[1]
+        self.area.queue_draw_area(int(x) - 2, int(y) - 2, int(hit[2]) + 4, int(hit[3]) + 4)
 
     def _hold_space(self):
         self.space[2] = 0
@@ -546,8 +572,11 @@ class KeyboardWindow(Gtk.Window):
                 self.resizing = []
         elif name in ("edit", "clipboard"):
             self.toggle_panel(name)
-        elif name in ("undo", "redo"):
+        elif name == "undo":
             self._edit(name)
+        elif name == "game":
+            self.toggle_panel()
+            self.set_game(not self.config["game"])
         else:
             self.app.open_settings({"themes": "appearance", "settings": "keys"}.get(name, name))
 
@@ -599,6 +628,17 @@ class KeyboardWindow(Gtk.Window):
         if self.space and self.space[0] == pointer:
             self._swipe_space(x)
             return
+        if self.config["game"] and not self.panel and self.board.holds(pointer):
+            hit = self._key_at(x, y)  # sliding from W to D changes keys without lifting the finger
+            if hit and hit[4].kind != "action" and hit[4].name != self.board.holds(pointer):
+                into = min(x - hit[0], hit[0] + hit[2] - x, y - hit[1], hit[1] + hit[3] - y)
+                if into > min(hit[2], hit[3]) * .12:  # well inside, so that a resting finger never flickers
+                    before = self.board.holds(pointer)
+                    self.board.press(hit[4].name, pointer)
+                    for other in self.keys:
+                        if other is hit or other[4].name == before:
+                            self._refresh(other)
+            return
         state = self.scrolls.get(pointer)
         if state:
             if not state[4] and math.hypot(x - state[2], y - state[3]) > SLOP:
@@ -616,6 +656,13 @@ class KeyboardWindow(Gtk.Window):
             if docking:
                 self.config.change(position=None)
                 self.set_place(docking)
+            return
+        if self.config["game"] and not self.panel and self.board.holds(pointer):
+            name = self.board.holds(pointer)
+            self.board.release(pointer)
+            for hit in self.keys:
+                if hit[4].name == name:
+                    self._refresh(hit)
             return
         if self.resizing is not None:
             if self.resizing and not self.resizing[3]:
@@ -722,6 +769,7 @@ class KeyboardWindow(Gtk.Window):
         self.space = None
         self._forget_timer()
         self.board.cancel()
+        self.symbols = False
         if self.panel:
             self.toggle_panel()
 
@@ -776,7 +824,7 @@ class KeyboardWindow(Gtk.Window):
         return base.text, upper.text if upper.text != base.text else "", third.text if third.text not in (base.text, upper.text) else "", base.dead
 
     def _background(self, cr, width, height, colors):
-        config, alpha = self.config, self.config["opacity"] / 100
+        config, alpha = self.config, self.config["opacity"] / 100 * self._see_through
         if self.split:
             pane = self.strip.width + 2 * self.strip.x if self.strip.width else width * THUMB_PANE
             for x in (0, width - pane):
@@ -833,7 +881,10 @@ class KeyboardWindow(Gtk.Window):
         wanted = self.board.wanted()
         modifiers = ("LEFTSHIFT" in wanted, "RIGHTALT" in wanted, self._caps())
         touched = None
+        left, top, right, bottom = cr.clip_extents()
         for hit in self.keys:
+            if hit[0] > right or hit[0] + hit[2] < left or hit[1] > bottom or hit[1] + hit[3] < top:
+                continue  # in games only the touched key is redrawn
             if self._draw_key(cr, hit, colors, marks, wanted, modifiers, scale) and hit[4].kind == "char":
                 touched = hit
         scroller, pressed = self._scroller(), next((s[1] for s in self.scrolls.values() if not s[4]), None)
@@ -863,8 +914,8 @@ class KeyboardWindow(Gtk.Window):
         x, y, w, h = x + gap, y + gap, w - 2 * gap, h - 2 * gap
         pressed = self.board.is_pressed(key.name) or key.name in self.actions.values()
         on = self.board.canonical(key.name) in wanted or key.name == "CAPSLOCK" and modifiers[2] or key.name == f"@tab:{self.tab}" or \
-            key.name == "@edit:select" and self.selecting or key.name == {"full": "@tool:full", "top": "@tool:full", "float": "@tool:float", "split": "@tool:split"}.get(config["place"], "@tool:one_hand")
-        fill, alpha = colors["key" if key.kind == "char" else "special"], config["key_opacity"] / 100
+            key.name == "@edit:select" and self.selecting or key.name == "@tool:game" and config["game"] or key.name == {"full": "@tool:full", "top": "@tool:full", "float": "@tool:float", "split": "@tool:split"}.get(config["place"], "@tool:one_hand")
+        fill, alpha = colors["key" if key.kind == "char" else "special"], config["key_opacity"] / 100 * self._see_through
         radius, edge = self.unit * config["corners"] / 100, config["border"]
         if key.kind not in ("tab", "title") or on or pressed:
             if config["raised"]:
@@ -877,9 +928,17 @@ class KeyboardWindow(Gtk.Window):
             theme.rounded(cr, x, y, w, h, radius)
             cr.set_source_rgba(*fill, alpha)
             cr.fill_preserve()
+            lit = GAME.get(key.name, 0) if config["game"] and not self.panel else 0
             if on or pressed:
                 cr.set_source_rgba(*colors["accent"], .34 if pressed else .18)
                 cr.fill_preserve()
+            if lit and not pressed:  # backlit, like a gaming keyboard
+                glow = cairo.RadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, max(w, h) * .75)
+                glow.add_color_stop_rgba(0, *colors["accent"], .85 * lit)
+                glow.add_color_stop_rgba(1, *colors["accent"], .30 * lit)
+                cr.set_source(glow)
+                cr.fill_preserve()
+                on = True
             if on or edge:
                 cr.set_source_rgba(*colors["accent" if on else "line"], 1 if on else alpha)
                 cr.set_line_width(max(2, edge) if on else edge)
@@ -1032,6 +1091,22 @@ class KeyboardWindow(Gtk.Window):
             cr.line_to(r * .3, -r * .45)
             cr.arc(r * .3, r * .2, r * .65, -math.pi / 2, math.pi / 2)
             cr.line_to(-r * .4, r * .85)
+        elif name == "game":
+            cr.move_to(-r * .55, -r * .55)
+            cr.line_to(r * .55, -r * .55)
+            cr.curve_to(r * 1.2, -r * .55, r * 1.45, r * .9, r * 1.05, r * .9)
+            cr.curve_to(r * .75, r * .9, r * .65, r * .4, r * .4, r * .4)
+            cr.line_to(-r * .4, r * .4)
+            cr.curve_to(-r * .65, r * .4, -r * .75, r * .9, -r * 1.05, r * .9)
+            cr.curve_to(-r * 1.45, r * .9, -r * 1.2, -r * .55, -r * .55, -r * .55)
+            cr.stroke()
+            cr.move_to(-r * .75, -r * .08)
+            cr.line_to(-r * .25, -r * .08)
+            cr.move_to(-r * .5, -r * .33)
+            cr.line_to(-r * .5, r * .17)
+            cr.stroke()
+            cr.arc(r * .5, -r * .08, r * .14, 0, turn)
+            cr.fill()
         elif name == "theme":  # palette
             cr.arc(0, 0, r, .2 * math.pi, 1.9 * math.pi)
             cr.curve_to(r * .9, r * .2, r * .2, 0, r * .25, r * .45)

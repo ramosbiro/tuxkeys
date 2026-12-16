@@ -9,7 +9,7 @@ DEFAULTS = {
     "theme": "black", "colors": {}, "fill": "solid", "image": "", "opacity": 100, "key_opacity": 100,
     "corners": 17, "spacing": 3, "border": 1, "raised": False, "font": "Sans", "bold": False, "letter_size": 100,
     # keys
-    "emoji_row": True, "function_row": True, "show_shift": True, "show_altgr": True, "enlarge": False, "hold_accents": True, "swipe_space": True,
+    "emoji_row": True, "function_row": True, "show_shift": True, "show_altgr": True, "enlarge": False, "hold_accents": True, "swipe_space": True, "game": False,
     # place
     "place": "full",  # full, top, split, float, left or right; heights in % of the screen, float_shape is the width in % of the height
     "height": 35, "float_height": 35, "float_shape": 245, "reserve_space": True, "position": None,

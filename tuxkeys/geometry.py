@@ -128,6 +128,15 @@ def phone_rows(is_letter, symbols=False):
     return rows
 
 
+def game_rows():
+    """Split, for games: the left hand on W A S D, the right one on the arrows."""
+    left = [[_func("ESC", "Esc"), *_char(*"12345")], [_func("TAB", "Tab"), *_char(*"QWERT")], [_func("LEFTSHIFT", "⇧"), *_char(*"ASDFG")], [_func("LEFTCTRL", "Ctrl"), *_char(*"ZXCVB")],
+            [_func("LEFTALT", "Alt"), Key("SPACE", 500, "char", "")]]
+    right = [[*_char(*"67890"), _func("BACKSPACE", "⌫")], [*_char(*"YUIOP"), _func("ENTER", "↵")], [*_char(*"HJKL"), Key("@size", 100, "action", "size"), Key("@hide", 100, "action", "hide")],
+             [*_char(*"NM"), *_char("COMMA"), _func("UP", "↑"), *_char("DOT", "SLASH")], [Key("SPACE", 200, "char", ""), _func("LEFT", "←"), _func("DOWN", "↓"), _func("RIGHT", "→"), _func("RIGHTSHIFT", "⇧")]]
+    return [a + b for a, b in zip(left, right)]
+
+
 def _stretch(row, width, name):
     spare = width - sum(key.weight for key in row)
     if name in [key.name for key in row]:

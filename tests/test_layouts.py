@@ -28,6 +28,8 @@ class LayoutTest(unittest.TestCase):
             shown = {k.name for row in geometry.phone_rows(is_letter) for k in row}
             for name in geometry.TOP + geometry.MIDDLE + geometry.LOW:
                 self.assertTrue(name in shown or not is_letter(name), (layout, name))
+        for row in geometry.game_rows():
+            self.assertEqual([sum(k.weight for k in half) for half in geometry.halves(row, 1200)], [600, 600])
         for standard in ("ansi", "iso", "abnt2", "jis", "ks"):
             for row in geometry.small_rows(standard):
                 self.assertAlmostEqual(sum(k.weight for k in row), 1430)

@@ -74,6 +74,17 @@ class BoardTest(unittest.TestCase):
         self.board.release(2)
         self.assertEqual(self.device.down, set())
 
+    def test_games_hold_every_key(self):
+        self.board.direct = True
+        self.board.press("LEFTSHIFT", 1)
+        self.board.press("W", 2)
+        self.board.press("SPACE", 3)
+        self.assertEqual(self.device.down, {KEYS["LEFTSHIFT"], KEYS["W"], KEYS["SPACE"]})
+        for pointer in (2, 1, 3):
+            self.board.release(pointer)
+        self.assertEqual((self.device.down, self.board.latched), (set(), []))
+        self.assertEqual(self.tap("LEFTMETA").count("META"), 0)
+
     def test_cancel_releases_everything(self):
         self.tap("LEFTCTRL")
         self.board.press("A", 1)
