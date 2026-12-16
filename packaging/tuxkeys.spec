@@ -19,6 +19,8 @@ Recommends:     (typelib-1_0-GtkLayerShell-0_1 if openSUSE-release else gtk-laye
 Recommends:     setxkbmap
 Recommends:     wl-clipboard
 Recommends:     xclip
+Recommends:     polkit
+Recommends:     (pulseaudio-utils or alsa-utils)
 Recommends:     (noto-coloremoji-fonts if openSUSE-release else google-noto-color-emoji-fonts)
 
 %global __python %{nil}
@@ -51,5 +53,6 @@ make install DESTDIR=%{buildroot} PREFIX=/usr
 /usr/share/icons/hicolor/scalable/apps/*.svg
 /usr/share/metainfo/*.xml
 /usr/share/man/man1/tuxkeys.1*
+/usr/share/polkit-1/actions/io.github.ramosbiro.TuxKeys.policy
 /usr/lib/udev/rules.d/60-tuxkeys.rules
 /usr/lib/modules-load.d/tuxkeys.conf

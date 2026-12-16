@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>TuxKeys</vendor>
+  <vendor_url>https://ramosbiro.github.io/tuxkeys/</vendor_url>
+  <icon_name>io.github.ramosbiro.TuxKeys</icon_name>
+  <action id="io.github.ramosbiro.TuxKeys.update">
+    <description>Install the new version of TuxKeys</description>
+    <description xml:lang="pt">Instalar a nova versão do TuxKeys</description>
+    <description xml:lang="es">Instalar la nueva versión de TuxKeys</description>
+    <description xml:lang="fr">Installer la nouvelle version de TuxKeys</description>
+    <description xml:lang="de">Die neue Version von TuxKeys installieren</description>
+    <description xml:lang="it">Installare la nuova versione di TuxKeys</description>
+    <description xml:lang="ru">Установить новую версию TuxKeys</description>
+    <description xml:lang="ja">TuxKeys の新しいバージョンをインストール</description>
+    <description xml:lang="zh_CN">安装 TuxKeys 新版本</description>
+    <message>The system needs your password to install the new version of TuxKeys</message>
+    <message xml:lang="pt">O sistema precisa da sua senha para instalar a nova versão do TuxKeys</message>
+    <message xml:lang="es">El sistema necesita tu contraseña para instalar la nueva versión de TuxKeys</message>
+    <message xml:lang="fr">Le système a besoin de votre mot de passe pour installer la nouvelle version de TuxKeys</message>
+    <message xml:lang="de">Das System braucht dein Passwort, um die neue Version von TuxKeys zu installieren</message>
+    <message xml:lang="it">Il sistema ha bisogno della tua password per installare la nuova versione di TuxKeys</message>
+    <message xml:lang="ru">Чтобы установить новую версию TuxKeys, системе нужен ваш пароль</message>
+    <message xml:lang="ja">TuxKeys の新しいバージョンをインストールするには、パスワードが必要です</message>
+    <message xml:lang="zh_CN">安装 TuxKeys 新版本需要您的密码</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@datadir@/tuxkeys/install-update</annotate>
+  </action>
+</policyconfig>

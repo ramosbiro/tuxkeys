@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -I
+"""Installs a newer release of TuxKeys. Run as root by pkexec, after the password."""
+import sys
+
+sys.path.insert(0, "@datadir@/tuxkeys")
+from tuxkeys.update import install  # noqa: E402
+
+sys.exit(install(sys.argv[1] if len(sys.argv) == 2 else ""))

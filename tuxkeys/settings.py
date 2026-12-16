@@ -182,7 +182,7 @@ class SettingsWindow(Gtk.Window):
         self._side = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
         self._side.get_style_context().add_class("side")
         self._names, self._recording = [], None
-        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("layouts", self._layouts), ("voice", self._voice), ("accounts", self._accounts), ("backup", self._backup), ("about", lambda: build_about(app))):
+        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("layouts", self._layouts), ("voice", self._voice), ("accounts", self._accounts), ("backup", self._backup), ("about", lambda: build_about(app, card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), label(_("update_note"), "soft", wrap=True))))):
             scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             content = build()
             content.set_border_width(18)

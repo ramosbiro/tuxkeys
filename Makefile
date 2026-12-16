@@ -29,6 +29,10 @@ install:
 ifndef NO_SYSTEM
 	install -Dm644 data/60-tuxkeys.rules $(DESTDIR)$(UDEVDIR)/60-tuxkeys.rules
 	install -Dm644 data/tuxkeys.conf $(DESTDIR)$(MODDIR)/tuxkeys.conf
+	sed 's|@datadir@|$(DATADIR)|' data/install-update.in > $(DESTDIR)$(DATADIR)/tuxkeys/install-update
+	chmod 755 $(DESTDIR)$(DATADIR)/tuxkeys/install-update
+	install -d $(DESTDIR)$(DATADIR)/polkit-1/actions
+	sed 's|@datadir@|$(DATADIR)|' data/$(ID).policy.in > $(DESTDIR)$(DATADIR)/polkit-1/actions/$(ID).policy
 endif
 
 # Only your home folder, for read-only systems. /dev/uinput access must already exist (SteamOS and Bazzite grant it).

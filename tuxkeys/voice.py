@@ -4,7 +4,6 @@ The recognizer is Vosk (https://alphacephei.com/vosk, Apache 2.0). It and each l
 user asks for them, and checked against the sums below. The microphone is only open while the key is lit.
 """
 import ctypes
-import hashlib
 import io
 import json
 import os
@@ -12,12 +11,12 @@ import platform
 import shutil
 import subprocess
 import threading
-import urllib.request
 import zipfile
 from array import array
 
 from gi.repository import GLib
 
+from .fetch import Damaged, fetch
 from .store import FOLDER
 
 HOME = os.path.join(FOLDER, "voice")
@@ -130,29 +129,6 @@ def write_down(said, code, start):
 
 # ---- downloading ---------------------------------------------------------------
 
-class Damaged(Exception):
-    pass
-
-
-def _fetch(address, size, kind, wanted, tell, cancelled):
-    """The whole file in memory, or an error: nothing half done reaches the disk."""
-    total, sums, parts = 0, hashlib.new(kind), []
-    with urllib.request.urlopen(urllib.request.Request(address, headers={"User-Agent": "TuxKeys"}), timeout=30) as reply:
-        while True:
-            part = reply.read(1 << 16)
-            if not part:
-                break
-            total += len(part)
-            if total > size or cancelled():
-                raise Damaged
-            sums.update(part)
-            parts.append(part)
-            tell(len(part))
-    if sums.hexdigest() != wanted:
-        raise Damaged
-    return b"".join(parts)
-
-
 def unpack_model(content, code):
     """The archive has one folder inside; its files go to ours, and nowhere else."""
     target = os.path.join(HOME, code)
@@ -187,11 +163,11 @@ def download(code, progress, done):
         try:
             os.makedirs(HOME, mode=0o700, exist_ok=True)
             if engine:
-                with zipfile.ZipFile(io.BytesIO(_fetch(engine[0], engine[1], "sha256", engine[2], tell, stopped.is_set))) as wheel:
+                with zipfile.ZipFile(io.BytesIO(fetch(engine[0], engine[1], "sha256", engine[2], tell, stopped.is_set))) as wheel:
                     with open(LIBRARY + ".new", "wb") as file:
                         file.write(wheel.read("vosk/libvosk.so"))
                 os.replace(LIBRARY + ".new", LIBRARY)
-            unpack_model(_fetch(_MODELS.format(name), size, "md5", wanted, tell, stopped.is_set), code)
+            unpack_model(fetch(_MODELS.format(name), size, "md5", wanted, tell, stopped.is_set), code)
             worked = True
         except (OSError, Damaged, KeyError, zipfile.BadZipFile):
             worked = False

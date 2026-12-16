@@ -14,7 +14,7 @@ Architecture: all
 Maintainer: Leandro Ramos <ramosbiro@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-pango-1.0, libxkbcommon0, xkb-data
-Recommends: gir1.2-gtklayershell-0.1, gir1.2-atspi-2.0, x11-xkb-utils, wl-clipboard, xclip, fonts-noto-color-emoji
+Recommends: gir1.2-gtklayershell-0.1, gir1.2-atspi-2.0, x11-xkb-utils, wl-clipboard, xclip, fonts-noto-color-emoji, pkexec | policykit-1, pulseaudio-utils | alsa-utils
 Section: x11
 Priority: optional
 Homepage: https://ramosbiro.github.io/tuxkeys/

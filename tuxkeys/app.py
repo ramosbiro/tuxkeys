@@ -1,5 +1,7 @@
 """One running keyboard per session; `tuxkeys toggle` talks to it over D-Bus."""
 import os
+import subprocess
+import sys
 
 import gi
 
@@ -15,6 +17,7 @@ from .config import Config  # noqa: E402
 from .focus import FocusWatcher  # noqa: E402
 from .i18n import _  # noqa: E402
 from .rival import PlasmaKeyboard  # noqa: E402
+from .update import Updater  # noqa: E402
 from .settings import SettingsWindow  # noqa: E402
 from .uinput import UInputError, VirtualKeyboard, VirtualMouse, VirtualTouchpad  # noqa: E402
 from .window import KeyboardWindow  # noqa: E402
@@ -138,6 +141,11 @@ class App(Gtk.Application):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda a, _p: (self.withdraw_notification("donate"), a.get_name() == "donate" and self.donate()))
             self.add_action(action)
+        self.updater = Updater(self.config, self._update_ready, self._restart)
+        install = Gio.SimpleAction.new("update", None)
+        install.connect("activate", lambda _a, _p: (self.withdraw_notification("update"), self.updater.install()))
+        self.add_action(install)
+        self.updater.start()
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, self.quit)
         self.hold()
 
@@ -253,6 +261,18 @@ class App(Gtk.Application):
 
     def donate(self):
         self.open_link(self.WEBSITE + "#donate")
+
+    def _update_ready(self, version):
+        notice = Gio.Notification.new(_("update_ready").format(version=version))
+        notice.add_button(_("update_install"), "app.update")
+        notice.set_default_action("app.update")
+        self.send_notification("update", notice)
+
+    def _restart(self):
+        """The new version takes over as soon as this one has put everything back."""
+        command = [sys.argv[0], *([] if self.window.get_visible() else ["--background"])]
+        subprocess.Popen(["/bin/sh", "-c", 'sleep 1.5; exec "$@"', "tuxkeys", *command], start_new_session=True)
+        self.quit()
 
     def _count(self):
         """One quiet question, once in a lifetime, only to people who really use it."""
