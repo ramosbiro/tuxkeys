@@ -1,0 +1,203 @@
+"""One running keyboard per session; `tuxkeys toggle` talks to it over D-Bus."""
+import os
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+
+from . import APP_ID, __version__, layouts  # noqa: E402
+from .board import Board  # noqa: E402
+from .config import Config  # noqa: E402
+from .focus import FocusWatcher  # noqa: E402
+from .i18n import _  # noqa: E402
+from .settings import SettingsWindow  # noqa: E402
+from .uinput import UInputError, VirtualKeyboard  # noqa: E402
+from .window import KeyboardWindow  # noqa: E402
+
+STARTS_BEFORE_ASKING = 20
+AUTOSTART = """[Desktop Entry]
+Type=Application
+Name=TuxKeys
+Exec=tuxkeys --background
+Icon={id}
+NoDisplay=true
+"""
+
+
+class Device:
+    """The virtual keyboard, or nothing while this user may not create one."""
+
+    def __init__(self):
+        self._keyboard = None
+        self.connect()
+
+    def connect(self):
+        if not self._keyboard:
+            try:
+                self._keyboard = VirtualKeyboard()
+            except UInputError:
+                pass
+        return self.ready
+
+    @property
+    def ready(self):
+        return self._keyboard is not None
+
+    def press(self, code):
+        if self._keyboard:
+            self._keyboard.press(code)
+
+    def release(self, code):
+        if self._keyboard:
+            self._keyboard.release(code)
+
+    def release_all(self):
+        if self._keyboard:
+            self._keyboard.release_all()
+
+    def close(self):
+        if self._keyboard:
+            self._keyboard.close()
+
+
+class App(Gtk.Application):
+    WEBSITE = "https://ramosbiro.github.io/tuxkeys/"
+    CODE = "https://github.com/ramosbiro/tuxkeys"
+
+    def __init__(self, layout=None, unique=True):
+        flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
+        super().__init__(application_id=APP_ID, flags=flags if unique else flags | Gio.ApplicationFlags.NON_UNIQUE)
+        self.fixed_layout, self.window, self.device, self.settings = layout, None, None, None
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        self.config, self.device = Config(), Device()
+        source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
+        self.window = KeyboardWindow(self, Board(self.device), source, self.config)
+        self.watcher = FocusWatcher(self._field_focused)
+        if self.auto_show:
+            self.set_auto_show(True, remember=False)
+        GLib.timeout_add(700, self.window.refresh_layout)
+        for name in ("donate", "donate-later"):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda a, _p: (self.withdraw_notification("donate"), a.get_name() == "donate" and self.donate()))
+            self.add_action(action)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, self.quit)
+        self.hold()
+
+    def do_command_line(self, command_line):
+        words = command_line.get_arguments()[1:]
+        command = next((w for w in words if not w.startswith("-")), None)
+        if command == "quit":
+            self.quit()
+        elif command == "hide":
+            self.window.hide()
+        elif command == "toggle" and self.window.get_visible():
+            self.window.hide()
+        elif command == "settings":
+            self.show()
+            self.open_settings()
+        elif "--background" not in words:
+            self.show()
+        return 0
+
+    def show(self):
+        self.device.connect()
+        if not self.window.get_visible():
+            self.window.refresh_emoji()
+            self.window.place()
+            self.window.show_all()
+            self.window.refresh_layout()
+            self._count()
+
+    def do_shutdown(self):
+        if self.device:
+            self.device.close()
+        Gtk.Application.do_shutdown(self)
+
+    # ---- opening by itself -----------------------------------------------
+
+    @property
+    def auto_show(self):
+        chosen = self.config["auto_show"]
+        if chosen is not None:
+            return chosen
+        return any(seat.get_capabilities() & Gdk.SeatCapabilities.TOUCH for seat in Gdk.Display.get_default().list_seats())
+
+    def set_auto_show(self, active, remember=True):
+        """Opening by itself needs TuxKeys waiting in the background from the login on."""
+        if remember:
+            self.config.change(auto_show=active)
+        (self.watcher.start if active else self.watcher.stop)()
+        path = os.path.join(GLib.get_user_config_dir(), "autostart", APP_ID + ".desktop")
+        try:
+            if active and not os.path.exists(path):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as file:
+                    file.write(AUTOSTART.format(id=APP_ID))
+            elif not active and os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            pass
+
+    def _field_focused(self, editable):
+        if editable:
+            self.show()
+
+    # ---- settings and links ------------------------------------------------
+
+    def open_settings(self, page="appearance", fresh=False):
+        if self.settings and fresh:
+            self.settings.destroy()
+        if not self.settings:
+            self.settings = SettingsWindow(self, page)
+            self.settings.connect("destroy", lambda _w: setattr(self, "settings", None))
+        else:
+            self.settings.open(page)
+        self.settings.present()
+
+    def layouts_changed(self):
+        if self.settings:
+            self.settings.refresh_layouts()
+
+    @staticmethod
+    def later(milliseconds, action):
+        GLib.timeout_add(milliseconds, lambda: action() and False)
+
+    @staticmethod
+    def open_link(address):
+        Gio.AppInfo.launch_default_for_uri_async(address, None, None, None)
+
+    def donate(self):
+        self.open_link(self.WEBSITE + "#donate")
+
+    def _count(self):
+        """One quiet question, once in a lifetime, only to people who really use it."""
+        if not self.config["donation_seen"]:
+            self.config.change(starts=self.config["starts"] + 1)
+            if self.config["starts"] >= STARTS_BEFORE_ASKING:
+                self.config.change(donation_seen=True)
+                notice = Gio.Notification.new(_("donate_title"))
+                notice.set_body(_("donate_text"))
+                notice.add_button(_("donate"), "app.donate")
+                notice.add_button(_("donate_no"), "app.donate-later")
+                self.send_notification("donate", notice)
+
+
+def doctor():
+    """Everything a bug report needs."""
+    from . import geometry, xkb
+    from .window import layer_shell_available
+    source = layouts.detect()
+    found, current = source.read()
+    device = Device()
+    print(f"TuxKeys {__version__}")
+    print(f"desktop      {os.environ.get('XDG_CURRENT_DESKTOP', '?')} ({os.environ.get('XDG_SESSION_TYPE', '?')}, GDK {type(Gdk.Display.get_default()).__name__})")
+    print(f"layer shell  {'yes' if layer_shell_available() else 'no, using a dock window'}")
+    print(f"typing       {'ready' if device.ready else 'NO ACCESS to /dev/uinput'}")
+    print(f"layouts      {type(source).__name__}: " + ", ".join(("*" if i == current else "") + xkb.display_name(*p, language="en") for i, p in enumerate(found)))
+    print(f"keyboard     {geometry.standard_for(found[current][0])}; {len(xkb.catalog())} layouts in the XKB database")
+    device.close()
+    return 0 if device.ready else 1
