@@ -1,0 +1,455 @@
+"""The settings window. It opens above the keyboard, which changes while you choose."""
+import colorsys
+
+import cairo
+from gi.repository import Gdk, Gtk, Pango, PangoCairo
+
+from . import theme, xkb
+from .about import build_about
+from .i18n import _
+
+MOST_LAYOUTS = 4
+STYLE = """
+.tux, .tux viewport, .tux list, .tux stack, .tux scrolledwindow {{ background: {base}; color: {text}; }}
+.tux headerbar {{ background: {side}; color: {text}; border: none; box-shadow: none; min-height: 42px; }}
+.tux headerbar button {{ background: none; border: none; box-shadow: none; color: {text}; }}
+.tux label {{ color: {text}; text-shadow: none; }}
+.tux .soft {{ color: {soft}; }}
+.tux .heading {{ font-weight: 700; font-size: 1.12em; }}
+.tux .side, .tux .side list {{ background: {side}; }}
+.tux .side row {{ padding: 11px 18px; margin: 3px 8px; border-radius: 9px; }}
+.tux .side row:selected {{ background: alpha({accent}, .22); }}
+.tux .side row:hover {{ background: alpha({accent}, .10); }}
+.tux .card {{ background: {card}; border-radius: 12px; padding: 14px 16px; }}
+.tux button {{ background: {control}; color: {text}; border: none; border-radius: 8px; box-shadow: none; text-shadow: none; min-height: 36px; padding: 2px 14px; }}
+.tux button:hover {{ background: alpha({accent}, .28); }}
+.tux button:checked {{ background: {accent}; }}
+.tux button:checked label {{ color: {on_accent}; }}
+.tux button:disabled label {{ color: {soft}; }}
+.tux button.theme {{ padding: 6px; background: none; }}
+.tux button.theme:checked {{ background: {accent}; }}
+.tux button.main {{ background: {accent}; }}
+.tux button.main label {{ color: {on_accent}; font-weight: 700; }}
+.tux button:focus {{ outline: 2px solid {accent}; outline-offset: 2px; }}
+.tux entry {{ background: {control}; color: {text}; border: none; border-radius: 8px; box-shadow: none; min-height: 38px; padding: 0 12px; }}
+.tux switch {{ background: {control}; border: none; }}
+.tux switch:checked {{ background: {accent}; }}
+.tux switch slider {{ border: none; box-shadow: none; background: #ffffff; min-width: 24px; min-height: 24px; }}
+.tux scale trough {{ background: {control}; border: none; min-height: 6px; }}
+.tux scale highlight {{ background: {accent}; border: none; }}
+.tux scale slider {{ background: #ffffff; border: none; box-shadow: 0 1px 4px rgba(0,0,0,.4); min-width: 20px; min-height: 20px; }}
+.tux row {{ border-radius: 8px; }}
+.tux .card list {{ background: transparent; }}
+.tux .card row:hover {{ background: alpha({accent}, .18); }}
+.tux .donate {{ background: {accent}; border-radius: 14px; padding: 18px 20px; }}
+.tux .donate label {{ color: {on_accent}; }}
+.tux .donate button {{ background: {on_accent}; }}
+.tux .donate button label {{ color: {accent}; font-weight: 700; }}
+.tux .number {{ font-size: 1.9em; font-weight: 800; }}
+"""
+
+
+def box(spacing=8, horizontal=False, **properties):
+    return Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL if horizontal else Gtk.Orientation.VERTICAL, spacing=spacing, **properties)
+
+
+def label(text, *classes, wrap=False):
+    widget = Gtk.Label(label=text, xalign=0, wrap=wrap)
+    if wrap:
+        widget.set_max_width_chars(52)
+    for name in classes:
+        widget.get_style_context().add_class(name)
+    return widget
+
+
+def card(*children, spacing=12):
+    column = box(spacing)
+    column.get_style_context().add_class("card")
+    for child in children:
+        column.pack_start(child, False, False, 0)
+    return column
+
+
+def line(text, widget, expand=False):
+    row = box(20, True)
+    row.pack_start(label(text), not expand, not expand, 0)
+    row.pack_end(widget, expand, expand, 0)
+    return row
+
+
+class ColorEditor(Gtk.Box):
+    """Saturation and value in a square, hue in a bar, and the hex code."""
+    SIDE, BAR, GAP = 168, 26, 12
+
+    def __init__(self, changed):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        self._changed, self._hsv, self._part = changed, (0, 0, 0), None
+        self._area = Gtk.DrawingArea(width_request=self.SIDE + self.GAP + self.BAR, height_request=self.SIDE)
+        self._area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON1_MOTION_MASK)
+        self._area.connect("draw", self._draw)
+        self._area.connect("button-press-event", self._press)
+        self._area.connect("motion-notify-event", self._move)
+        self._entry = Gtk.Entry(width_chars=9, max_length=7, valign=Gtk.Align.START)
+        self._entry.connect("changed", self._typed)
+        self.pack_start(self._area, False, False, 0)
+        self.pack_start(self._entry, False, False, 0)
+
+    def set_color(self, color):
+        self._hsv = colorsys.rgb_to_hsv(*theme.rgb(color))
+        self._write(color)
+        self._area.queue_draw()
+
+    def _write(self, color):
+        self._entry.handler_block_by_func(self._typed)
+        self._entry.set_text(color)
+        self._entry.handler_unblock_by_func(self._typed)
+
+    def _typed(self, entry):
+        text = entry.get_text()
+        if len(text) == 7 and text[0] == "#" and all(c in "0123456789abcdefABCDEF" for c in text[1:]):
+            self._hsv = colorsys.rgb_to_hsv(*theme.rgb(text))
+            self._area.queue_draw()
+            self._changed(text.lower())
+
+    def _press(self, _widget, event):
+        self._part = "square" if event.x <= self.SIDE + self.GAP / 2 else "bar"
+        return self._move(None, event)
+
+    def _move(self, _widget, event):
+        (hue, saturation, value), side = self._hsv, self.SIDE
+        down = min(1, max(0, event.y / side))
+        if self._part == "bar":
+            hue = min(.9999, down)
+        else:
+            saturation, value = min(1, max(0, event.x / side)), 1 - down
+        self._hsv = hue, saturation, value
+        color = "#" + "".join(f"{round(c * 255):02x}" for c in colorsys.hsv_to_rgb(*self._hsv))
+        self._write(color)
+        self._area.queue_draw()
+        self._changed(color)
+        return True
+
+    def _draw(self, _widget, cr):
+        (hue, saturation, value), side = self._hsv, self.SIDE
+        cr.save()
+        theme.rounded(cr, 0, 0, side, side, 10)
+        cr.clip()
+        cr.set_source_rgb(*colorsys.hsv_to_rgb(hue, 1, 1))
+        cr.paint()
+        for end, color in (((side, 0), (1, 1, 1)), ((0, side), (0, 0, 0))):
+            shade = cairo.LinearGradient(0, 0, *end)
+            shade.add_color_stop_rgba(0, *color, 1 if end[0] else 0)
+            shade.add_color_stop_rgba(1, *color, 0 if end[0] else 1)
+            cr.set_source(shade)
+            cr.paint()
+        cr.restore()
+        rainbow = cairo.LinearGradient(0, 0, 0, side)
+        for step in range(7):
+            rainbow.add_color_stop_rgb(step / 6, *colorsys.hsv_to_rgb(step / 6, 1, 1))
+        theme.rounded(cr, side + self.GAP, 0, self.BAR, side, 10)
+        cr.set_source(rainbow)
+        cr.fill()
+        for x, y in ((saturation * side, (1 - value) * side), (side + self.GAP + self.BAR / 2, hue * side)):
+            cr.arc(min(x, side + self.GAP + self.BAR - 9), min(side - 9, max(9, y)), 8, 0, 6.2832)
+            cr.set_source_rgb(1, 1, 1)
+            cr.set_line_width(4)
+            cr.stroke_preserve()
+            cr.set_source_rgb(0, 0, 0)
+            cr.set_line_width(1.2)
+            cr.stroke()
+
+
+class SettingsWindow(Gtk.Window):
+    def __init__(self, app, page):
+        super().__init__(title="TuxKeys", application=app, icon_name=app.get_application_id())
+        self.app, self.keyboard, self.config = app, app.window, app.config
+        self.get_style_context().add_class("tux")
+        self.set_titlebar(Gtk.HeaderBar(title=_("settings"), show_close_button=True))
+        self._style = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self._style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        self._restyle()
+        screen = self.keyboard._monitor()
+        self.set_default_size(min(900, screen.width - 20), min(640, max(340, screen.height - self.keyboard.get_allocated_height() - 60)))
+        self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self._side = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
+        self._side.get_style_context().add_class("side")
+        self._names = []
+        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("layouts", self._layouts), ("about", lambda: build_about(app))):
+            scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            content = build()
+            content.set_border_width(18)
+            scrolled.add(content)
+            self._stack.add_named(scrolled, name)
+            self._side.add(label(_(name)))
+            self._names.append(name)
+        self._side.connect("row-selected", lambda _l, row: row and self._stack.set_visible_child_name(self._names[row.get_index()]))
+        content = box(0, True)
+        content.pack_start(self._side, False, False, 0)
+        content.pack_start(self._stack, True, True, 0)
+        self.add(content)
+        self.show_all()
+        self._editor_card.hide()
+        self._fill_options()
+        self.open(page)
+
+    def open(self, page):
+        self._side.select_row(self._side.get_row_at_index(self._names.index(page)))
+
+    def _restyle(self):
+        """Readable whatever colors the keyboard gets: only lightness and accent follow it."""
+        colors = theme.colors(self.config)
+        light, accent = theme.is_light(colors["background"]), colors["accent"]
+        base = dict(base="#f4f5f7", side="#e7e9ed", card="#ffffff", control="#dfe3e8", text="#1a1c1f", soft="#5d636b") if light else \
+            dict(base="#17191c", side="#101214", card="#212428", control="#33383e", text="#eef0f2", soft="#a2a9b1")
+        self._style.load_from_data(STYLE.format(accent=accent, on_accent="#101214" if theme.is_light(accent) else "#ffffff", **base).encode())
+
+    # ---- helpers ---------------------------------------------------------
+
+    def _look(self, **values):
+        self.config.change(**values)
+        self.keyboard.restyle()
+        self._restyle()
+
+    def _place(self, **values):
+        self.config.change(**values)
+        self.keyboard.place()
+
+    def _slider(self, key, low, high, apply, step=1):
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, low, high, step)
+        scale.set_value(self.config[key])
+        scale.set_draw_value(False)
+        scale.set_size_request(260, -1)
+        scale.connect("value-changed", lambda s: apply(**{key: int(s.get_value())}))
+        return scale
+
+    def _switch(self, text, active, changed):
+        switch = Gtk.Switch(active=active, valign=Gtk.Align.CENTER)
+        switch.connect("notify::active", lambda s, _p: changed(s.get_active()))
+        return line(text, switch)
+
+    @staticmethod
+    def _choice(options, current, changed):
+        row, group = box(6, True), None
+        for value, text in options:
+            button = Gtk.RadioButton.new_with_label_from_widget(group, text)
+            button.set_mode(False)
+            button.set_active(value == current)
+            button.connect("toggled", lambda b, v=value: b.get_active() and changed(v))
+            group = group or button
+            row.pack_start(button, False, False, 0)
+        return row
+
+    # ---- appearance ------------------------------------------------------
+
+    def _appearance(self):
+        page, config = box(16), self.config
+        gallery, group = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=6, row_spacing=6, homogeneous=True), None
+        self._theme_buttons = {}
+        for name in theme.THEMES:
+            button = Gtk.RadioButton.new_from_widget(group)
+            button.set_mode(False)
+            button.get_style_context().add_class("theme")
+            button.add(self._preview(theme.THEMES[name]))
+            button.set_active(name == config["theme"])
+            button.connect("toggled", lambda b, n=name: b.get_active() and self._choose_theme(n))
+            button.connect("clicked", lambda b, n=name: b.get_active() and config["colors"] and self._choose_theme(n))
+            group = group or button
+            gallery.add(button)
+        page.pack_start(card(label(_("themes"), "heading"), gallery), False, False, 0)
+
+        self._dots, dots = {}, Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8, homogeneous=True)
+        for part, text in (("background", "background"), ("background2", "gradient"), ("key", "keys"), ("special", "special"), ("text", "letters"), ("soft", "symbols"), ("accent", "accent"), ("line", "border")):
+            dot = Gtk.DrawingArea(width_request=44, height_request=34, halign=Gtk.Align.CENTER)
+            dot.connect("draw", self._draw_dot, part)
+            column, button = box(4), Gtk.Button()
+            caption = label(_(text))
+            caption.set_xalign(.5)
+            caption.set_ellipsize(Pango.EllipsizeMode.END)
+            column.pack_start(dot, False, False, 0)
+            column.pack_start(caption, False, False, 0)
+            button.add(column)
+            button.connect("clicked", lambda _b, p=part: self._edit(p))
+            dots.add(button)
+            self._dots[part] = dot
+        self._part = None
+        self._editor = ColorEditor(self._recolor)
+        self._editor_card = box()
+        self._editor_card.pack_start(self._editor, False, False, 6)
+        page.pack_start(card(label(_("colors"), "heading"), dots, self._editor_card), False, False, 0)
+
+        self._file = Gtk.Button(label=_("choose"))
+        self._file.connect("clicked", lambda _b: self._choose_image())
+        fills = box(6, True)
+        fills.pack_start(self._choice([("solid", _("solid")), ("gradient", _("gradient")), ("image", _("image"))], config["fill"], self._choose_fill), False, False, 0)
+        fills.pack_start(self._file, False, False, 0)
+        page.pack_start(card(label(_("background"), "heading"), fills, line(_("opacity"), self._slider("opacity", 0, 100, self._look))), False, False, 0)
+
+        page.pack_start(card(label(_("keys"), "heading"),
+                             line(_("corners"), self._slider("corners", 0, 50, self._look)),
+                             line(_("spacing"), self._slider("spacing", 0, 10, self._look)),
+                             line(_("border"), self._slider("border", 0, 4, self._look)),
+                             line(_("opacity"), self._slider("key_opacity", 10, 100, self._look)),
+                             self._switch(_("raised"), config["raised"], lambda v: self._look(raised=v))), False, False, 0)
+
+        fonts = Gtk.ComboBoxText()
+        families = sorted({f.get_name() for f in self.get_pango_context().list_families()} | {"Sans"}, key=str.casefold)
+        for family in families:
+            fonts.append(family, family)
+        fonts.set_active_id(config["font"] if config["font"] in families else "Sans")
+        fonts.connect("changed", lambda c: self._look(font=c.get_active_id()))
+        page.pack_start(card(label(_("letters"), "heading"), line(_("font"), fonts), line(_("size"), self._slider("letter_size", 60, 150, self._look)),
+                             self._switch(_("bold"), config["bold"], lambda v: self._look(bold=v))), False, False, 0)
+        reset = Gtk.Button(label=_("reset"), halign=Gtk.Align.START)
+        reset.connect("clicked", lambda _b: self._reset())
+        page.pack_start(reset, False, False, 0)
+        return page
+
+    def _choose_theme(self, name):
+        self._look(theme=name, colors={})
+        for dot in self._dots.values():
+            dot.queue_draw()
+        if self._part:
+            self._editor.set_color(theme.colors(self.config)[self._part])
+
+    def _choose_fill(self, fill):
+        self._look(fill=fill)
+        self._fill_options()
+        if fill == "image" and not self.config["image"]:
+            self._choose_image()
+
+    def _fill_options(self):
+        self._file.set_visible(self.config["fill"] == "image")
+
+    def _choose_image(self):
+        dialog = Gtk.FileChooserNative.new(_("image"), self, Gtk.FileChooserAction.OPEN, None, None)
+        pictures = Gtk.FileFilter()
+        pictures.add_pixbuf_formats()
+        dialog.set_filter(pictures)
+        if dialog.run() == Gtk.ResponseType.ACCEPT:
+            self._look(image=dialog.get_filename() or "")
+        dialog.destroy()
+
+    def _edit(self, part):
+        self._part = part
+        self._editor.set_color(theme.colors(self.config)[part])
+        self._editor_card.show_all()
+        for dot in self._dots.values():
+            dot.queue_draw()
+
+    def _recolor(self, color):
+        self._look(colors={**self.config["colors"], self._part: color})
+        self._dots[self._part].queue_draw()
+
+    def _reset(self):
+        self.config.reset_look()
+        self.keyboard.place()
+        self.app.open_settings("appearance", fresh=True)
+
+    def _draw_dot(self, area, cr, part):
+        width, height = area.get_allocated_width(), area.get_allocated_height()
+        theme.rounded(cr, 1.5, 1.5, width - 3, height - 3, 9)
+        cr.set_source_rgb(*theme.rgb(theme.colors(self.config)[part]))
+        cr.fill_preserve()
+        cr.set_source_rgba(.5, .5, .5, 1 if part == self._part else .55)
+        cr.set_line_width(3 if part == self._part else 1)
+        cr.stroke()
+
+    @staticmethod
+    def _preview(colors):
+        area = Gtk.DrawingArea(width_request=104, height_request=52, halign=Gtk.Align.CENTER)
+
+        def draw(_area, cr):
+            paint = {part: theme.rgb(value) for part, value in colors.items()}
+            theme.rounded(cr, 0, 0, 104, 52, 7)
+            cr.set_source_rgb(*paint["background"])
+            cr.fill()
+            for row in range(3):
+                for column in range(6):
+                    special = column in (0, 5) and row
+                    theme.rounded(cr, 5 + column * 16, 5 + row * 14.5, 14, 12.5, 3)
+                    cr.set_source_rgb(*paint["accent" if (row, column) == (1, 5) else "special" if special else "key"])
+                    cr.fill()
+                    if not special:
+                        cr.rectangle(10 + column * 16, 10.5 + row * 14.5, 4, 1.8)
+                        cr.set_source_rgb(*paint["text"])
+                        cr.fill()
+        area.connect("draw", draw)
+        return area
+
+    # ---- keys ------------------------------------------------------------
+
+    def _keys(self):
+        page, config = box(16), self.config
+        placing = [label(_("size"), "heading"), self._choice([(True, _("full")), (False, _("compact"))], config["full_width"], lambda v: self._place(full_width=v)),
+                   self._slider("height", 20, 65, self._place)]
+        if self.keyboard.layered:
+            placing.append(self._switch(_("reserve"), config["reserve_space"], lambda v: self._place(reserve_space=v)))
+        page.pack_start(card(*placing), False, False, 0)
+        page.pack_start(card(label(_("keys"), "heading"),
+                             self._switch(_("emoji_row"), config["emoji_row"], lambda v: self._place(emoji_row=v)),
+                             self._switch(_("function_row"), config["function_row"], lambda v: self._place(function_row=v)),
+                             self._switch(_("show_shift"), config["show_shift"], lambda v: self._look(show_shift=v)),
+                             self._switch(_("show_altgr"), config["show_altgr"], lambda v: self._look(show_altgr=v)),
+                             self._switch(_("enlarge"), config["enlarge"], lambda v: self._look(enlarge=v))), False, False, 0)
+        page.pack_start(card(self._switch(_("auto_show"), self.app.auto_show, self.app.set_auto_show)), False, False, 0)
+        leave = Gtk.Button(label=_("quit"), halign=Gtk.Align.START)
+        leave.connect("clicked", lambda _b: self.app.quit())
+        page.pack_start(leave, False, False, 0)
+        return page
+
+    # ---- layouts ---------------------------------------------------------
+
+    def _layouts(self):
+        page = box(16)
+        self._used = box(6)
+        page.pack_start(card(label(_("layouts"), "heading"), self._used), False, False, 0)
+        if self.keyboard.source.can_change:
+            search = Gtk.SearchEntry(placeholder_text=_("search"))
+            everything = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True)
+            entries = sorted(((xkb.display_name(e.layout, e.variant), e) for e in xkb.catalog()), key=lambda pair: pair[0].casefold())
+            for name, entry in entries:
+                row, content = Gtk.ListBoxRow(), box(12, True, border_width=9)
+                title = label(name)
+                title.set_ellipsize(Pango.EllipsizeMode.END)
+                content.pack_start(title, True, True, 0)
+                content.pack_end(label(entry.layout, "soft"), False, False, 0)
+                row.add(content)
+                row.pair, row.words = (entry.layout, entry.variant), f"{name} {entry.name} {entry.layout} {entry.variant}".casefold()
+                everything.add(row)
+            everything.set_filter_func(lambda row: search.get_text().casefold().strip() in row.words)
+            everything.connect("row-activated", lambda _l, row: self._add_layout(row.pair))
+            search.connect("search-changed", lambda _s: everything.invalidate_filter())
+            page.pack_start(card(label(_("add_layout"), "heading"), search, everything), False, False, 0)
+        self.refresh_layouts()
+        return page
+
+    def refresh_layouts(self):
+        keyboard = self.keyboard
+        for child in self._used.get_children():
+            self._used.remove(child)
+        for index, pair in enumerate(keyboard.layouts):
+            row, use = box(6, True), Gtk.Button(label=xkb.display_name(*pair))
+            use.get_child().set_xalign(0)
+            if index == keyboard.current:
+                use.get_style_context().add_class("main")
+            use.set_sensitive(keyboard.source.can_switch or index == keyboard.current)
+            use.connect("clicked", lambda _b, i=index: keyboard.switch_layout(i))
+            row.pack_start(use, True, True, 0)
+            if keyboard.source.can_change and len(keyboard.layouts) > 1:
+                remove = Gtk.Button(label=_("remove"))
+                remove.connect("clicked", lambda _b, p=pair: self._change_layouts([other for other in keyboard.layouts if other != p]))
+                row.pack_end(remove, False, False, 0)
+            self._used.pack_start(row, False, False, 0)
+        self._used.show_all()
+
+    def _add_layout(self, pair):
+        used = list(self.keyboard.layouts)
+        if pair in used:
+            self.keyboard.switch_layout(used.index(pair))
+            return
+        used = used[:MOST_LAYOUTS - 1] + [pair]
+        self._change_layouts(used, use=len(used) - 1)
+
+    def _change_layouts(self, pairs, use=0):
+        self.keyboard.source.change(pairs)
+        self.app.later(350, lambda: (self.keyboard.switch_layout(use), self.keyboard.refresh_layout()))
