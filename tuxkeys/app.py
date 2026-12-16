@@ -26,7 +26,7 @@ STARTS_BEFORE_ASKING = 20
 AUTOSTART = """[Desktop Entry]
 Type=Application
 Name=TuxKeys
-Exec=tuxkeys --background
+Exec={command} --background
 Icon={id}
 NoDisplay=true
 """
@@ -136,6 +136,7 @@ class App(Gtk.Application):
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
         super().__init__(application_id=APP_ID, flags=flags if unique else flags | Gio.ApplicationFlags.NON_UNIQUE)
         self.fixed_layout, self.window, self.device, self.mouse, self.touchpad, self.gamepad, self.settings = layout, None, None, None, None, None, None
+        self._from_keyboard = False
         self.joystick, self.playing = None, False  # the gamepad on the screen; it waits while its player types
 
     def do_startup(self):
@@ -207,15 +208,17 @@ class App(Gtk.Application):
             self.joystick = JoystickWindow(self, self.config)
         self.device.connect()
         self.playing = False
+        self._from_keyboard = self.window.get_visible()
         self.window.hide()
         self.joystick.open_pad()
 
     def close_joystick(self):
-        """Back to the keyboard, from where one can close everything."""
+        """Back to the keyboard, if one came from there. From an icon, it just closes."""
         self.playing = False
         if self.joystick:
             self.joystick.close_pad()
-        self.show()
+        if self._from_keyboard:
+            self.show()
 
     def keyboard_for_game(self):
         """To type in the middle of a game. Hiding the keyboard brings the gamepad back."""
@@ -260,11 +263,17 @@ class App(Gtk.Application):
             if active and not os.path.exists(path):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w", encoding="utf-8") as file:
-                    file.write(AUTOSTART.format(id=APP_ID))
+                    file.write(AUTOSTART.format(id=APP_ID, command=self._command()))
             elif not active and os.path.exists(path):
                 os.remove(path)
         except OSError:
             pass
+
+    @staticmethod
+    def _command():
+        """A copy in the home folder may not be where the desktop looks for programs."""
+        path = os.path.abspath(sys.argv[0])
+        return path if os.path.basename(path) == "tuxkeys" and path.startswith(os.path.expanduser("~") + os.sep) else "tuxkeys"
 
     def _field_focused(self, editable):
         if editable and not (self.joystick and self.joystick.get_visible()):

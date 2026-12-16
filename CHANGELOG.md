@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.1 (2026-12-16)
+
+- The icon of the gamepad closes it on the second touch, without opening the keyboard.
+- A copy in the home folder starts with the session wherever the desktop looks for programs.
+
 ## 0.3.0 (2026-12-16)
 
 - A gamepad on the screen, seen by games as an Xbox 360 controller: over the game, at its sides or below it.
