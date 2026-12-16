@@ -23,10 +23,12 @@ from .geometry import Key  # noqa: E402
 from .i18n import _  # noqa: E402
 from .keycodes import KEYS  # noqa: E402
 from .words import Suggester, belongs  # noqa: E402
+from .pad import Pad  # noqa: E402
 from .scroller import SLOP, Cards, Scroller, Stickers, draw_emoji  # noqa: E402
 
 FRAME, HANDLE, EDGE = 12, 20, 9   # floating keyboard: room for the corner grips, top bar, other sides
 CORNER, GRIPS = 34, 3000          # size of a corner grip, and for how long they show (ms)
+PAD_SHARE, PAD_LEAST = .31, 330     # share of the keyboard for the touchpad; narrower than this, it gets half
 LEAST_KEY, THUMB_PANE = 33, .37    # narrowest useful key in pixels; share of the screen for each thumb
 LONG_PRESS = 400                  # ms, less than any key repeat delay
 SLIDE = .18                       # seconds for the emoji to leave the bar
@@ -36,7 +38,7 @@ EMOJI_ROW, SHORT_ROW = .86, .74   # height of these rows compared with a letter 
 SYMBOLS = "←↑↓→❖⌫⇧☰↵␣⇤⇥⇇⇉"
 TOOLS = (("full", "full"), ("float", "float"), ("split", "split"), ("one_hand", "hand"),
          ("resize", "resize"), ("edit", "edit"), ("undo", "undo"), ("game", "game"),
-         ("themes", "theme"), ("clipboard", "clipboard"), ("settings", "settings"), ("about", "heart"))
+         ("touchpad", "pad"), ("pad_side", "pad_side"), ("clipboard", "clipboard"), ("themes", "theme"), ("settings", "settings"), ("about", "heart"))
 EDIT = ((("HOME", "⇤"), ("UP", "↑"), ("END", "⇥"), ("@edit:all", "select_all"), ("@edit:copy", "copy")),
         (("LEFT", "←"), ("@edit:select", "select"), ("RIGHT", "→"), ("@edit:cut", "cut"), ("@edit:paste", "paste")),
         (("@edit:word_left", "⇇"), ("DOWN", "↓"), ("@edit:word_right", "⇉"), ("@edit:undo", "undo"), ("BACKSPACE", "⌫")))
@@ -63,6 +65,7 @@ class KeyboardWindow(Gtk.Window):
         self.selecting, self.resizing, self.space, self.symbols, self.level = False, None, None, False, geometry.WHOLE
         self.strip, self.grid, self.cards = Scroller(vertical=False), Scroller(vertical=True), Cards()
         self.stickers = Stickers()
+        self.pad, self.padded, self._spinning = Pad(app.mouse, board.device, config, app.later), False, 0
         self.words, self.typed, self._typed_at, self._after_word = Suggester(config), "", 0, False
         self._dead, self.slots, self.offers, self._hidden_emoji, self._slide_from = "", (0, 0, 1, 1), [], 0 if config["emoji_open"] else 1, None
         self.unit, self._pad, self._image, self._awaited = 40, 0, (None, None), None
@@ -109,6 +112,16 @@ class KeyboardWindow(Gtk.Window):
         return self.config["place"] == "split" and not self.panel
 
     @property
+    def _pad_side(self):
+        """"left", "right" or None. The panels use the whole width."""
+        return self.config["touchpad"] if self.config["touchpad"] != "off" and not self.panel else None
+
+    def set_touchpad(self, side):
+        self.pad.cancel()
+        self.config.change(touchpad=side)
+        self.place()
+
+    @property
     def _strip_height(self):
         """The bar with emoji or suggestions, unless it is switched off in the settings."""
         return EMOJI_ROW if self.config["emoji_row"] else 0
@@ -146,6 +159,8 @@ class KeyboardWindow(Gtk.Window):
 
     def place(self):
         config = self.config
+        if config["touchpad"] != "off":
+            self.app.mouse.connect()
         self.restyle()
         screen, full, floating = self._monitor(), config["place"] in ("full", "top", "split"), self.floating
         height = screen.height * config["float_height" if floating else "height"] / 100
@@ -246,7 +261,11 @@ class KeyboardWindow(Gtk.Window):
         pane = inner * THUMB_PANE if self.split else inner
         marks = xkb.labels(*self.layout) or {}
         standard = geometry.standard_for(self.layout[0])
-        self.level = geometry.level_for(pane * (2 if self.split else 1), LEAST_KEY) if not self.split else geometry.PHONE
+        side, typing = self._pad_side, pane
+        self.padded = bool(side)
+        if side and not self.split:
+            typing = inner - max(inner * PAD_SHARE, min(PAD_LEAST, inner * .5))
+        self.level = geometry.level_for(typing, LEAST_KEY) if not self.split else geometry.PHONE
         if self.level == geometry.WHOLE:
             rows = geometry.rows(standard, config["function_row"])
         elif config["game"] and self.split:
@@ -285,7 +304,7 @@ class KeyboardWindow(Gtk.Window):
         if self.panel:
             self._let_through(None)
         if self.panel in ("tools", "edit"):
-            table = [[Key("@tool:" + name, 0, "tile", (icon, _(name))) for name, icon in TOOLS[row * 4:row * 4 + 4]] for row in range(3)] if self.panel == "tools" else \
+            table = [[Key("@tool:" + name, 0, "tile", (icon, _(name))) for name, icon in TOOLS[row * 5:row * 5 + 5]] for row in range(3)] if self.panel == "tools" else \
                 [[Key(name, 0, "func", _(text) if name.startswith("@") and len(text) > 1 else text) for name, text in row] for row in EDIT]
             h = (height - pad - y) / 3
             for row, line in enumerate(table):
@@ -299,16 +318,21 @@ class KeyboardWindow(Gtk.Window):
             for index, key in enumerate((Key("BACKSPACE", 0, "func", "⌫"), Key("SPACE", 0, "func", "␣"), Key("ENTER", 0, "func", "↵"))):
                 self.keys.append((pad + inner - side, y + index * rest / 3, side, rest / 3, key))
             return
+        if side:  # in two halves, the touchpad takes the place of one of them
+            wide = pane if self.split else inner - typing - self.unit * .12
+            self.pad.place(pad if side == "left" else pad + inner - wide, y, wide, height - pad - y, mirrored=side == "left", gap=max(2, config["spacing"]))
         widest = max(sum(key.weight for key in row) for row in rows)
+        start = pad + (inner - typing if side == "left" and not self.split else 0)
         for row, weight in zip(rows, weights):
             line = self.unit * weight
             if self.split:
                 left, right = geometry.halves(row, widest)
-                for x, half in ((pad, left), (pad + inner - pane, right)):
-                    self._place_row(half, x, y, line, pane / sum(key.weight for key in half))
+                for x, half, taken in ((pad, left, side == "left"), (pad + inner - pane, right, side == "right")):
+                    if not taken:
+                        self._place_row(half, x, y, line, pane / sum(key.weight for key in half))
             else:
-                scale = inner / widest
-                self._place_row(row, pad + (inner - sum(key.weight for key in row) * scale) / 2, y, line, scale)
+                scale = typing / widest
+                self._place_row(row, start + (typing - sum(key.weight for key in row) * scale) / 2, y, line, scale)
             y += line
         self._let_through(pane + pad if self.split else None)
 
@@ -347,6 +371,7 @@ class KeyboardWindow(Gtk.Window):
     def toggle_panel(self, name=None):
         self.panel = None if name == self.panel else name
         self.board.cancel()
+        self.pad.cancel()
         if self.panel == "emoji":
             self._show_tab(0 if len(emoji.first(self.config)) > 8 else 1)
         elif self.panel == "clipboard":
@@ -495,6 +520,12 @@ class KeyboardWindow(Gtk.Window):
                 self.drag = (pointer, self._raw, tuple(self.position), (width, height), (side, level) if side and level else None)
                 self.show_grips()
                 return
+        if self.padded and self.pad.contains(x, y):
+            if pointer != "mouse":  # the mouse would be moving itself
+                if self.pad.down(x, y, pointer, time.monotonic()) == "empty":
+                    self.app.open_settings("touchpad")
+                self._refresh_pad()
+            return
         slot = self._slot_at(x, y)
         if slot is not None:
             self.actions[pointer] = f"@word:{slot}"
@@ -546,6 +577,20 @@ class KeyboardWindow(Gtk.Window):
         """Games: the less there is to draw, the sooner the next touch is read."""
         x, y = hit[0] + self._origin[0], hit[1] + self._origin[1]
         self.area.queue_draw_area(int(x) - 2, int(y) - 2, int(hit[2]) + 4, int(hit[3]) + 4)
+
+    def _refresh_pad(self, box=None):
+        x, y, w, h = box or self.pad.box
+        self.area.queue_draw_area(int(x + self._origin[0]) - 2, int(y + self._origin[1]) - 2, int(w) + 4, int(h) + 4)
+
+    def _spin(self, _widget, clock):
+        """The wheel goes on turning after the finger leaves it."""
+        now = clock.get_frame_time() / 1e6
+        before, self._spinning = self._spinning or now, now
+        going = self.pad.spin(min(.05, now - before)) and self.padded
+        self._refresh_pad(self.pad.wheel_box)
+        if not going:
+            self._spinning = 0
+        return going
 
     def _hold_space(self):
         self.space[2] = 0
@@ -610,6 +655,14 @@ class KeyboardWindow(Gtk.Window):
         elif name == "game":
             self.toggle_panel()
             self.set_game(not self.config["game"])
+        elif name == "touchpad":
+            self.toggle_panel()
+            self.set_touchpad("off" if self.config["touchpad"] != "off" else self.config["pad_side"])
+        elif name == "pad_side":
+            side = "left" if self.config["pad_side"] == "right" else "right"
+            self.toggle_panel()
+            self.config.change(pad_side=side)
+            self.set_touchpad(side)
         else:
             self.app.open_settings({"themes": "appearance", "settings": "keys"}.get(name, name))
 
@@ -662,6 +715,12 @@ class KeyboardWindow(Gtk.Window):
                 self.place()
                 self.resizing[1] = y + self._size[1] - before  # the window grows upwards
             return
+        if self.pad.owns(pointer):
+            turned = self.pad.wheel.angle
+            self.pad.moved(x, y, pointer, time.monotonic())
+            if turned != self.pad.wheel.angle:
+                self._refresh_pad(self.pad.wheel_box)
+            return
         if self.space and self.space[0] == pointer:
             self._swipe_space(x)
             return
@@ -693,6 +752,11 @@ class KeyboardWindow(Gtk.Window):
             if docking:
                 self.config.change(position=None)
                 self.set_place(docking)
+            return
+        if self.pad.owns(pointer):
+            if self.pad.up(pointer, time.monotonic()) and not self._spinning:
+                self.area.add_tick_callback(self._spin)
+            self._refresh_pad()
             return
         if self.config["game"] and not self.panel and self.board.holds(pointer):
             name = self.board.holds(pointer)
@@ -810,6 +874,7 @@ class KeyboardWindow(Gtk.Window):
         self.space = None
         self._forget_timer()
         self.board.cancel()
+        self.pad.cancel()
         self.symbols, self.typed, self.offers = False, "", []
         if self.panel:
             self.toggle_panel()
@@ -1043,6 +1108,8 @@ class KeyboardWindow(Gtk.Window):
                 continue  # in games only the touched key is redrawn
             if self._draw_key(cr, hit, colors, marks, wanted, modifiers, scale) and hit[4].kind == "char":
                 touched = hit
+        if self.padded:
+            self._draw_pad(cr, colors, (left, top, right, bottom))
         scroller, pressed = self._scroller(), next((s[1] for s in self.scrolls.values() if not s[4]), None)
         if scroller is self.cards:
             font = Pango.FontDescription(config["font"])
@@ -1080,7 +1147,7 @@ class KeyboardWindow(Gtk.Window):
         x, y, w, h = x + gap, y + gap, w - 2 * gap, h - 2 * gap
         pressed = self.board.is_pressed(key.name) or key.name in self.actions.values()
         on = self.board.canonical(key.name) in wanted or key.name == "CAPSLOCK" and modifiers[2] or key.name == f"@tab:{self.tab}" or \
-            key.name == "@edit:select" and self.selecting or key.name == "@smile" and config["emoji_open"] or key.name == "@tool:game" and config["game"] or key.name == {"full": "@tool:full", "top": "@tool:full", "float": "@tool:float", "split": "@tool:split"}.get(config["place"], "@tool:one_hand")
+            key.name == "@edit:select" and self.selecting or key.name == "@smile" and config["emoji_open"] or key.name == "@tool:game" and config["game"] or key.name == "@tool:touchpad" and config["touchpad"] != "off" or key.name == {"full": "@tool:full", "top": "@tool:full", "float": "@tool:float", "split": "@tool:split"}.get(config["place"], "@tool:one_hand")
         fill, alpha = colors["key" if key.kind == "char" else "special"], config["key_opacity"] / 100 * self._see_through
         radius, edge = self.unit * config["corners"] / 100, config["border"]
         if key.kind not in ("tab", "title") or on or pressed:
@@ -1130,6 +1197,93 @@ class KeyboardWindow(Gtk.Window):
         else:
             self._text(cr, key.legend, x + w / 2, y + h / 2, self.unit * (.36 if key.legend in SYMBOLS else .25), colors["text"], w * .92)
         return pressed
+
+    def _pad_part(self, cr, box, colors, pressed, fill="special"):
+        """A piece of the touchpad, with the look of the keys. Returns its inner rectangle."""
+        config = self.config
+        gap, radius, alpha = config["spacing"] / 2, self.unit * config["corners"] / 100, config["key_opacity"] / 100 * self._see_through
+        x, y, w, h = box[0] + gap, box[1] + gap, box[2] - 2 * gap, box[3] - 2 * gap
+        theme.rounded(cr, x, y, w, h, min(radius, w / 2))
+        cr.set_source_rgba(*colors[fill], alpha)
+        cr.fill_preserve()
+        if pressed:
+            cr.set_source_rgba(*colors["accent"], .34)
+            cr.fill_preserve()
+        if pressed or config["border"]:
+            cr.set_source_rgba(*colors["accent" if pressed else "line"], 1 if pressed else alpha)
+            cr.set_line_width(max(2, config["border"]) if pressed else config["border"])
+            cr.stroke()
+        cr.new_path()
+        return x, y, w, h
+
+    def _draw_pad(self, cr, colors, clip):
+        pad, size = self.pad, min(self.unit * .30, self.pad.boxes[0][2] * .30)
+        if not any(b[0] < clip[2] and b[0] + b[2] > clip[0] and b[1] < clip[3] and b[1] + b[3] > clip[1] for b in (pad.box,)):
+            return
+        wheel = pad.wheel_box
+        if clip[2] <= wheel[0] + wheel[2] + 3 and clip[0] >= wheel[0] - 3:  # only the wheel turned
+            self._draw_wheel(cr, colors)
+            return
+        for index, box in enumerate(pad.boxes):
+            x, y, w, h = self._pad_part(cr, box, colors, pad.pressed(index))
+            action, macro = pad.actions[index]
+            if action == "keys":
+                self._text(cr, " ".join(self.macro_name(step) for step in macro), x + w / 2, y + h / 2, self.unit * .25, colors["text"], w * .88)
+            else:
+                self._icon(cr, "pad_" + action if action else "plus", x + w / 2, y + h / 2, size, colors["text" if action else "soft"])
+        x, y, w, h = self._pad_part(cr, pad.surface, colors, False, "key")
+        for side, left in (("left", x), ("right", x + w / 2)):
+            if pad.clicking(side) or side == "left" and pad.locked:
+                cr.save()
+                theme.rounded(cr, x, y, w, h, self.unit * self.config["corners"] / 100)
+                cr.clip()
+                cr.rectangle(left, pad.bar, w / 2, h)
+                cr.set_source_rgba(*colors["accent"], .34)
+                cr.fill()
+                cr.restore()
+            self._icon(cr, "pad_" + side, left + w / 4, pad.bar + (y + h - pad.bar) / 2, size, colors["soft"])
+        cr.set_source_rgba(*colors["line"], 1)
+        cr.rectangle(x + w * .04, pad.bar, w * .92, 1)
+        cr.rectangle(x + w / 2, pad.bar + h * .05, 1, h * .14)
+        cr.fill()
+        self._draw_wheel(cr, colors)
+
+    def _draw_wheel(self, cr, colors):
+        """Seen from above: the ridges crowd together where the wheel curves away."""
+        x, y, w, h = self._pad_part(cr, self.pad.wheel_box, colors, False)
+        inset, ridges, middle = w * .20, 15, y + h / 2
+        left, wide, tall = x + inset, w - 2 * inset, h - 2 * inset
+        cr.save()
+        theme.rounded(cr, left, y + inset, wide, tall, wide / 2)
+        cr.clip()
+        shade = cairo.LinearGradient(0, y + inset, 0, y + inset + tall)
+        for stop, light in ((0, .10), (.5, .34), (1, .10)):
+            shade.add_color_stop_rgba(stop, *colors["text"], light)
+        cr.set_source(shade)
+        cr.paint()
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        turn = self.pad.wheel.angle % 1
+        for ridge in range(-ridges // 2, ridges // 2 + 2):
+            angle = (ridge - turn) / ridges * math.pi
+            if abs(angle) < math.pi / 2:
+                depth = math.cos(angle)
+                cr.set_line_width(max(.6, 3.2 * depth))
+                cr.set_source_rgba(*colors["accent"], .25 + .75 * depth)
+                at = middle + math.sin(angle) * tall / 2
+                cr.move_to(left + wide * .22, at)
+                cr.line_to(left + wide * .78, at)
+                cr.stroke()
+        cr.restore()
+        cr.new_path()
+
+    def macro_name(self, step):
+        """LEFTCTRL and C are written Ctrl+C, with the letters of the layout in use."""
+        marks, names = xkb.labels(*self.layout) or {}, []
+        fixed = {key.name: key.legend for row in geometry.rows("iso") for key in row if key.kind in ("func", "mod")}
+        for name in step:
+            label = marks.get(KEYS[name])
+            names.append("Space" if name == "SPACE" else fixed.get(name) or (label[0].text.upper() if label and label[0].text else name.title()))
+        return "+".join(names)
 
     def _bubble(self, cr, hit, colors, marks, modifiers, width):
         """The touched character, above the finger."""
@@ -1223,6 +1377,67 @@ class KeyboardWindow(Gtk.Window):
             for x in (-.55, .55):
                 for y in (-.55, .55):
                     cr.rectangle((x - .34) * r, (y - .34) * r, .68 * r, .68 * r)
+        elif name in ("pad", "pad_side"):  # touchpad with its two clicks
+            cr.rectangle(-r * 1.2, -r * .9, 2.4 * r, 1.8 * r)
+            cr.move_to(-r * 1.2, r * .4)
+            cr.line_to(r * 1.2, r * .4)
+            cr.move_to(0, r * .4)
+            cr.line_to(0, r * .9)
+            if name == "pad_side":
+                for side in (-1, 1):
+                    cr.move_to(side * r * .45, -r * .6)
+                    cr.line_to(side * r * .8, -r * .25)
+                    cr.line_to(side * r * .45, r * .1)
+                cr.move_to(-r * .8, -r * .25)
+                cr.line_to(r * .8, -r * .25)
+        elif name == "plus":
+            cr.move_to(-r * .6, 0)
+            cr.line_to(r * .6, 0)
+            cr.move_to(0, -r * .6)
+            cr.line_to(0, r * .6)
+        elif name == "pad_fine":  # crosshair
+            cr.arc(0, 0, r * .7, 0, turn)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                cr.move_to(dx * r * .45, dy * r * .45)
+                cr.line_to(dx * r * 1.1, dy * r * 1.1)
+        elif name in ("pad_back", "pad_forward"):
+            side = -1 if name == "pad_back" else 1
+            cr.move_to(side * r * .9, 0)
+            cr.line_to(-side * r * .9, 0)
+            cr.move_to(side * r * .2, -r * .65)
+            cr.line_to(side * r * .9, 0)
+            cr.line_to(side * r * .2, r * .65)
+        elif name == "pad_lock":
+            cr.rectangle(-r * .75, -r * .1, 1.5 * r, 1.05 * r)
+            cr.move_to(-r * .45, -r * .1)
+            cr.line_to(-r * .45, -r * .45)
+            cr.arc(0, -r * .45, r * .45, math.pi, 2 * math.pi)
+            cr.line_to(r * .45, -r * .1)
+        elif name in ("pad_left", "pad_right", "pad_middle", "pad_double"):  # a mouse, with the button that works filled
+            def body():
+                cr.new_path()
+                cr.arc(0, -r * .35, r * .7, math.pi, 2 * math.pi)
+                cr.arc(0, r * .35, r * .7, 0, math.pi)
+                cr.close_path()
+            body()
+            cr.save()
+            cr.clip()
+            if name == "pad_middle":
+                cr.rectangle(-r * .16, -r * .8, r * .32, r * .65)
+            else:
+                cr.rectangle(0 if name == "pad_right" else -r, -r * 1.2, r, r * 1.15)
+            cr.fill()
+            cr.restore()
+            body()
+            cr.move_to(-r * .7, -r * .05)
+            cr.line_to(r * .7, -r * .05)
+            cr.move_to(0, -r * 1.05)
+            cr.line_to(0, -r * .05)
+            if name == "pad_double":
+                cr.stroke()
+                for radius in (1.15, 1.5):
+                    cr.arc(-r * .35, -r * .5, r * radius, 1.02 * math.pi, 1.4 * math.pi)
+                    cr.stroke()
         elif name in ("full", "float", "hand", "split", "top"):
             cr.rectangle(-r * 1.3, -r, 2.6 * r, 2 * r)
             cr.stroke()

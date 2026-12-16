@@ -1,0 +1,160 @@
+import unittest
+
+from tuxkeys.keycodes import KEYS
+from tuxkeys.pad import NOTCH, Pad, clean_buttons
+
+
+class Recorder:
+    def __init__(self):
+        self.log = []
+
+    def __getattr__(self, name):
+        return lambda *a, **k: self.log.append((name, *a, *k.values()))
+
+    def take(self):
+        log, self.log = self.log, []
+        return log
+
+
+class PadTest(unittest.TestCase):
+    def setUp(self):
+        self.mouse, self.keys, self.waiting = Recorder(), Recorder(), []
+        self.config = {"pad_speed": 10, "pad_fine": 50, "pad_halves": True, "pad_natural": True, "game": True,
+                       "pad_buttons": clean_buttons([["back", []], ["fine", []], ["lock", []], ["double", []], ["keys", [["LEFTCTRL", "C"]]], ["keys", [["A"], ["B"]]]])}
+        self.pad = Pad(self.mouse, self.keys, self.config, lambda ms, act: self.waiting.append(act))
+        self.pad.place(0, 0, 600, 300)
+        x, y, w, h = self.pad.surface
+        self.left, self.right, self.up, self.low = x + w * .25, x + w * .75, y + h * .3, y + h * .95
+
+    def settle(self):
+        while self.waiting:
+            self.waiting.pop(0)()
+
+    def touch(self, x, y, start=0, for_=.05, pointer="a"):
+        self.pad.down(x, y, pointer, start)
+        self.pad.up(pointer, start + for_)
+
+    def test_everything_fits_without_overlap(self):
+        for mirrored in (False, True):
+            self.pad.place(10, 5, 420, 260, mirrored)
+            boxes = [*self.pad.boxes, self.pad.surface, self.pad.wheel_box]
+            for i, a in enumerate(boxes):
+                self.assertGreater(a[2], 30)
+                self.assertTrue(10 <= a[0] and a[0] + a[2] <= 430.01 and 5 <= a[1] and a[1] + a[3] <= 265.01)
+                for b in boxes[i + 1:]:
+                    self.assertFalse(a[0] < b[0] + b[2] - .01 and b[0] < a[0] + a[2] - .01 and a[1] < b[1] + b[3] - .01 and b[1] < a[1] + a[3] - .01)
+
+    def test_each_half_has_its_click(self):
+        self.touch(self.left, self.up)
+        self.settle()
+        self.assertEqual(self.mouse.take(), [("press", "left"), ("release", "left")])
+        self.touch(self.right, self.up, 5)
+        self.settle()
+        self.assertEqual(self.mouse.take(), [("press", "right"), ("release", "right")])
+        self.config["pad_halves"] = False
+        self.touch(self.right, self.up, 10)
+        self.assertEqual(self.mouse.take(), [("press", "left")])
+
+    def test_the_bar_holds_while_another_finger_aims(self):
+        self.pad.down(self.left, self.low, "a", 0)
+        self.assertEqual(self.mouse.take(), [("press", "left")])
+        self.pad.down(self.right, self.up, "b", .1)
+        for step in range(1, 6):
+            self.pad.moved(self.right + step * 20, self.up, "b", .1 + step * .02)
+        self.assertEqual(sum(m[1] for m in self.mouse.take()), 80)  # the first 20 pixels only wake it up
+        self.pad.up("b", .4)
+        self.pad.up("a", .5)
+        self.assertEqual(self.mouse.take(), [("release", "left")])
+
+    def test_tap_then_hold_drags(self):
+        self.touch(self.left, self.up)
+        self.settle()
+        self.mouse.take()
+        self.pad.down(self.left, self.up, "a", .2)
+        for step in range(1, 4):
+            self.pad.moved(self.left + step * 15, self.up, "a", .2 + step * .02)
+        self.pad.up("a", 1)
+        self.assertEqual(self.mouse.take(), [("press", "left"), ("move", 15, 0), ("move", 15, 0), ("release", "left")])
+
+    def test_a_resting_finger_does_not_shake_the_pointer(self):
+        self.pad.down(self.left, self.up, "a", 0)
+        self.pad.moved(self.left + 4, self.up + 3, "a", .05)
+        self.pad.up("a", .1)
+        self.assertNotIn("move", [m[0] for m in self.mouse.take()])
+
+    def test_fine_aim_and_fractions(self):
+        x, y, w, h = self.pad.boxes[1]
+        self.pad.down(x + 5, y + 5, "thumb", 0)
+        self.assertTrue(self.pad.fine)
+        self.pad.down(self.left, self.up, "a", 0)
+        self.pad.moved(self.left + 10, self.up, "a", .01)
+        for step in range(1, 11):
+            self.pad.moved(self.left + 10 + step, self.up, "a", .01 + step * .01)
+        self.assertEqual(sum(m[1] for m in self.mouse.take()), 5)  # ten pixels at half speed, none lost
+
+    def test_two_fingers_scroll_and_tap(self):
+        self.config["game"] = False
+        self.pad.down(self.left, self.up, "a", 0)
+        self.pad.down(self.right, self.up, "b", .02)
+        self.pad.up("a", .08)
+        self.pad.up("b", .09)
+        self.assertEqual(self.mouse.take(), [("press", "right")])
+        self.settle()
+        self.mouse.take()
+        for name in "ab":
+            self.pad.down(self.left if name == "a" else self.right, self.up, name, 1)
+        for step in range(1, 12):
+            for name, x in (("a", self.left), ("b", self.right)):
+                self.pad.moved(x, self.up + step * 10, name, 1 + step * .02)
+        log = self.mouse.take()
+        self.assertEqual({m[0] for m in log}, {"wheel"})
+        self.assertGreater(sum(m[1] for m in log), 120 * 3)  # the page follows the fingers down
+
+    def test_the_wheel_turns_and_goes_on(self):
+        x, y, w, h = self.pad.wheel_box
+        self.pad.down(x + 5, 200, "a", 0)
+        for step in range(1, 9):
+            self.pad.moved(x + 5, 200 - step * NOTCH, "a", step * .015)
+        turned = sum(m[1] for m in self.mouse.take())
+        self.assertEqual(turned, 8 * 120)
+        self.assertTrue(self.pad.up("a", .121))
+        seconds = 0
+        while self.pad.spin(1 / 60):
+            seconds += 1 / 60
+        self.assertTrue(.5 < seconds < 4, seconds)
+        self.assertGreater(sum(m[1] for m in self.mouse.take()), 120 * 5)
+        self.pad.down(x + 5, 200, "a", 9)
+        self.pad.up("a", 9.05)
+        self.assertEqual(self.mouse.take(), [("press", "middle")])
+
+    def test_buttons(self):
+        def spot(index):
+            return self.pad.boxes[index][0] + 5, self.pad.boxes[index][1] + 5
+        self.touch(*spot(0))
+        self.assertEqual(self.mouse.take(), [("press", "back"), ("release", "back")])
+        self.touch(*spot(2))
+        self.assertTrue(self.pad.locked)
+        self.touch(*spot(2))
+        self.assertEqual(self.mouse.take(), [("press", "left"), ("release", "left")])
+        self.touch(*spot(3))
+        self.settle()
+        self.assertEqual([m[0] for m in self.mouse.take()], ["press", "release"] * 2)
+        self.pad.down(*spot(4), "a", 0)
+        self.assertEqual(self.keys.take(), [("press", KEYS["LEFTCTRL"]), ("press", KEYS["C"])])
+        self.pad.up("a", 3)
+        self.assertEqual(self.keys.take(), [("release", KEYS["C"]), ("release", KEYS["LEFTCTRL"])])
+        self.touch(*spot(5))
+        self.settle()
+        self.assertEqual(self.keys.take(), [(act, KEYS[k]) for k in "AB" for act in ("press", "release")])
+        self.assertEqual(self.pad.down(*spot(7), "a", 0), "empty")
+
+    def test_damaged_settings(self):
+        for saved in (None, 5, [1, 2], [["keys", []]], [["keys", [["NOPE"]]]], [["evil", []]], [["left"]] * 20):
+            buttons = clean_buttons(saved)
+            self.assertEqual(len(buttons), 8)
+            for action, macro in buttons:
+                self.assertTrue(action != "keys" or macro)
+
+
+if __name__ == "__main__":
+    unittest.main()

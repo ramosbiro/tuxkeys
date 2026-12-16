@@ -5,11 +5,13 @@ import time
 import cairo
 from gi.repository import Gdk, Gtk, Pango
 
-from . import store, theme, words, xkb
+from . import pad, store, theme, words, xkb
 from .about import build_about
 from .i18n import _
+from .keycodes import KEYS
 
-MOST_LAYOUTS = 4
+MOST_LAYOUTS, MOST_STEPS = 4, 12
+MODIFIERS = {"LEFTCTRL", "RIGHTCTRL", "LEFTSHIFT", "RIGHTSHIFT", "LEFTALT", "RIGHTALT", "LEFTMETA"}
 STYLE = """
 .tux, .tux viewport, .tux list, .tux stack, .tux scrolledwindow {{ background: {base}; color: {text}; }}
 .tux headerbar {{ background: {side}; color: {text}; border: none; box-shadow: none; min-height: 42px; }}
@@ -174,8 +176,8 @@ class SettingsWindow(Gtk.Window):
         self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self._side = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
         self._side.get_style_context().add_class("side")
-        self._names = []
-        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("layouts", self._layouts), ("backup", self._backup), ("about", lambda: build_about(app))):
+        self._names, self._recording = [], None
+        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("layouts", self._layouts), ("backup", self._backup), ("about", lambda: build_about(app))):
             scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             content = build()
             content.set_border_width(18)
@@ -401,6 +403,104 @@ class SettingsWindow(Gtk.Window):
         leave.connect("clicked", lambda _b: self.app.quit())
         page.pack_start(leave, False, False, 0)
         return page
+
+    # ---- touchpad --------------------------------------------------------
+
+    def _touchpad(self):
+        page, config = box(16), self.config
+
+        def choose(side):
+            if side != "off":
+                config.change(pad_side=side)
+            self.keyboard.set_touchpad(side)
+        remember = lambda **values: config.change(**values)  # noqa: E731
+        page.pack_start(card(label(_("touchpad"), "heading"), self._choice([("off", _("off")), ("left", _("left")), ("right", _("right"))], config["touchpad"], choose),
+                             line(_("pad_speed"), self._slider("pad_speed", 3, 40, remember)), line(_("pad_fine"), self._slider("pad_fine", 10, 80, remember)),
+                             self._switch(_("pad_halves"), config["pad_halves"], lambda v: config.change(pad_halves=v)),
+                             self._switch(_("pad_natural"), config["pad_natural"], lambda v: config.change(pad_natural=v)),
+                             label(_("pad_note"), "soft", wrap=True)), False, False, 0)
+        sides = box(18, True, homogeneous=True)
+        for first, name in ((0, "left"), (4, "right")):
+            column = box(8)
+            column.pack_start(label(_(name), "soft"), False, False, 0)
+            for index in range(first, first + 4):
+                column.pack_start(self._pad_button(index), False, False, 0)
+            sides.pack_start(column, True, True, 0)
+        page.pack_start(card(label(_("pad_buttons"), "heading"), sides, label(_("pad_keys_note"), "soft", wrap=True)), False, False, 0)
+        return page
+
+    def _pad_button(self, index):
+        """What one button does, and the keys it types."""
+        buttons, row = self.config["pad_buttons"], box(6)
+        chooser, record = Gtk.ComboBoxText(), Gtk.Button()
+        for action in pad.ACTIONS:
+            chooser.append(action or "none", _("pad_" + {"": "none", "fine": "aim"}.get(action, action)))
+        chooser.set_active_id(buttons[index][0] or "none")
+
+        def show():
+            record.set_label(" ".join(self.keyboard.macro_name(step) for step in buttons[index][1]) or _("pad_record"))
+            record.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            record.set_visible(chooser.get_active_id() == "keys")
+            record.get_style_context().remove_class("main")
+
+        def changed(_chooser):
+            action = chooser.get_active_id()
+            self.keyboard.pad.cancel()
+            buttons[index][0] = "" if action == "none" or action == "keys" and not buttons[index][1] else action
+            self._save_buttons()
+            show()
+            if action == "keys" and not buttons[index][1]:
+                self._record(index, record, show)
+        chooser.connect("changed", changed)
+        record.connect("clicked", lambda _b: self._record(index, record, show))
+        record.set_no_show_all(True)
+        show()
+        row.pack_start(chooser, False, False, 0)
+        row.pack_start(record, False, False, 0)
+        return row
+
+    def _save_buttons(self):
+        self.config.change(pad_buttons=self.config["pad_buttons"])
+        self.keyboard.area.queue_draw()
+
+    def _record(self, index, button, show):
+        """Listens to the keys of any keyboard, this one included, until the button is touched again."""
+        if self._recording:
+            self._recording()
+            return
+        steps, down, alone = [], [], []
+
+        def pressed(_window, event):
+            name = {code: key for key, code in KEYS.items()}.get(event.hardware_keycode - 8)
+            if name and name not in down:
+                down.append(name)
+                alone[:] = [name] if name in MODIFIERS else []
+                if name not in MODIFIERS and len(steps) < MOST_STEPS:
+                    steps.append([key for key in down if key in MODIFIERS] + [name])
+                button.set_label(" ".join(self.keyboard.macro_name(step) for step in steps) or "…")
+            return True
+
+        def released(_window, event):
+            name = {code: key for key, code in KEYS.items()}.get(event.hardware_keycode - 8)
+            if name in down:
+                down.remove(name)
+                if alone == [name] and len(steps) < MOST_STEPS:  # Shift by itself is a key too
+                    steps.append([name])
+                    button.set_label(" ".join(self.keyboard.macro_name(step) for step in steps))
+            return True
+
+        def finish():
+            self._recording = None
+            for handler in handlers:
+                self.disconnect(handler)
+            if steps:
+                self.config["pad_buttons"][index] = ["keys", steps]
+                self._save_buttons()
+            show()
+        button.set_label(_("pad_listening"))
+        button.get_style_context().add_class("main")
+        handlers = [self.connect("key-press-event", pressed), self.connect("key-release-event", released)]
+        self._recording = finish
 
     # ---- backup ----------------------------------------------------------
 

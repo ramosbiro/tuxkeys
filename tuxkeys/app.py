@@ -15,7 +15,7 @@ from .focus import FocusWatcher  # noqa: E402
 from .i18n import _  # noqa: E402
 from .rival import PlasmaKeyboard  # noqa: E402
 from .settings import SettingsWindow  # noqa: E402
-from .uinput import UInputError, VirtualKeyboard  # noqa: E402
+from .uinput import UInputError, VirtualKeyboard, VirtualMouse  # noqa: E402
 from .window import KeyboardWindow  # noqa: E402
 
 STARTS_BEFORE_ASKING = 20
@@ -30,15 +30,17 @@ NoDisplay=true
 
 class Device:
     """The virtual keyboard, or nothing while this user may not create one."""
+    kind = VirtualKeyboard
 
-    def __init__(self):
+    def __init__(self, connect=True):
         self._keyboard = None
-        self.connect()
+        if connect:
+            self.connect()
 
     def connect(self):
         if not self._keyboard:
             try:
-                self._keyboard = VirtualKeyboard()
+                self._keyboard = self.kind()
             except UInputError:
                 pass
         return self.ready
@@ -64,6 +66,19 @@ class Device:
             self._keyboard.close()
 
 
+class Mouse(Device):
+    """The virtual mouse exists only once the touchpad is used: a computer without one hides the pointer."""
+    kind = VirtualMouse
+
+    def move(self, dx, dy):
+        if self._keyboard:
+            self._keyboard.move(dx, dy)
+
+    def wheel(self, units, sideways=False):
+        if self._keyboard:
+            self._keyboard.wheel(units, sideways)
+
+
 class App(Gtk.Application):
     WEBSITE = "https://ramosbiro.github.io/tuxkeys/"
     CODE = "https://github.com/ramosbiro/tuxkeys"
@@ -71,12 +86,12 @@ class App(Gtk.Application):
     def __init__(self, layout=None, unique=True):
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
         super().__init__(application_id=APP_ID, flags=flags if unique else flags | Gio.ApplicationFlags.NON_UNIQUE)
-        self.fixed_layout, self.window, self.device, self.settings = layout, None, None, None
+        self.fixed_layout, self.window, self.device, self.mouse, self.settings = layout, None, None, None, None
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
         Gtk.Settings.get_default().set_property("gtk-theme-name", "Adwaita")  # built into GTK: the same base everywhere
-        self.config, self.device = Config(), Device()
+        self.config, self.device, self.mouse = Config(), Device(), Mouse(connect=False)
         source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
         self.window = KeyboardWindow(self, Board(self.device), source, self.config)
         self.watcher = FocusWatcher(self._field_focused)
@@ -123,7 +138,9 @@ class App(Gtk.Application):
     def do_shutdown(self):
         if self.device:
             self.window.clipboard.close()
+            self.window.pad.cancel()
             self.rival.resume()
+            self.mouse.close()
             self.device.close()
         Gtk.Application.do_shutdown(self)
 
