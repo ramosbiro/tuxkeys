@@ -68,7 +68,7 @@ class KeyboardWindow(Gtk.Window):
         self.grips, self.docking = 0, None   # timer of the corner grips; where the keyboard would dock
         self.panel, self.tab = None, 1   # None, "emoji", "clipboard", "tools" or "edit"; the emoji category
         self.selecting, self.sizer, self.space, self.symbols, self.level = False, None, None, False, geometry.WHOLE
-        self._seen = self._ink = 1
+        self._seen = self._ink = self._edge = 1
         self._banner_text, self._strokes = None, []
         self.ghosting = None    # [pointer, where it started, the value then, has it moved]
         self.strip, self.grid, self.cards = Scroller(vertical=False), Scroller(vertical=True), Cards()
@@ -139,7 +139,13 @@ class KeyboardWindow(Gtk.Window):
     @property
     def _see_through(self):
         """Over other windows, they show behind the keys as much as the user wants."""
-        return self.config["ghost"] / 100 if not self.panel and (self.config["on_top"] or self.app.playing or self.split and self.config["game"] and not self.config["fit"]) else 1
+        return self.config[self.ghost_key] / 100 if not self.panel else 1
+
+    @property
+    def ghost_key(self):
+        """The opacity in use. Over a game one wants to see through; everywhere else the keyboard starts solid."""
+        config = self.config
+        return "ghost" if config["on_top"] or self.app.playing or config["game"] and not config["fit"] else "ghost_plain"
 
     def set_on_top(self, active):
         self.app.arranger.restore()
@@ -171,7 +177,7 @@ class KeyboardWindow(Gtk.Window):
                 self.fit()
 
     def set_ghost(self, value):
-        self.config["ghost"] = round(min(100, max(10, value)))
+        self.config[self.ghost_key] = round(min(100, max(0, value)))
         self.area.queue_draw()
 
     @property
@@ -626,7 +632,7 @@ class KeyboardWindow(Gtk.Window):
             if key.name.startswith("@"):
                 self.actions[pointer] = key.name
                 if key.name == "@ghost":
-                    self.ghosting = [pointer, x, self.config["ghost"], False]
+                    self.ghosting = [pointer, x, self.config[self.ghost_key], False]
                 elif key.name == "@smile":
                     self._wait(self._all_emoji, pointer)
                 elif key.name == "@layout":
@@ -746,7 +752,8 @@ class KeyboardWindow(Gtk.Window):
             self.toggle_panel()
             self.set_fit(not self.config["fit"])
         elif name == "ghost":
-            self._open_quick("@tool:ghost")
+            self.toggle_panel()  # the keys come back, to see what changes
+            self._open_quick("@panel:tools")
         elif name == "joystick":
             self.toggle_panel()
             self.app.open_joystick()
@@ -764,23 +771,32 @@ class KeyboardWindow(Gtk.Window):
 
     def _open_quick(self, button):
         """What one wants to change in the middle of a game, without leaving it."""
-        table, rows = Gtk.Grid(row_spacing=2, column_spacing=14, border_width=14), [("ghost", 10, 100)]
+        table, rows = Gtk.Grid(row_spacing=2, column_spacing=14, border_width=14), [(self.ghost_key, 0, 100), ("key_opacity", 0, 100), ("opacity", 0, 100)]
+        names = {self.ghost_key: _("ghost"), "key_opacity": f'{_("ghost")}: {_("keys")}', "opacity": f'{_("ghost")}: {_("background")}'}
         if self.config["touchpad"] != "off":
             rows += [("pad_speed", 3, 40), ("pad_fine", 10, 80), ("pad_scroll", 3, 40), ("pad_double", 150, 600)]
+
+        saving = [0]
+
+        def save():
+            self.config.keep_theme()
+            self.config.change()
 
         def changed(scale, name):
             self.config[name] = int(scale.get_value())
             self.area.queue_draw()
+            saving[0] += 1
+            self.app.later(400, lambda turn=saving[0]: turn == saving[0] and save())
         for line, (name, low, high) in enumerate(rows):
             scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, low, high, 1)
             scale.set_size_request(230, 34)
             scale.set_draw_value(False)
             scale.set_value(self.config[name])
             scale.connect("value-changed", changed, name)
-            table.attach(Gtk.Label(label=_(name), xalign=0), 0, line, 1, 1)
+            table.attach(Gtk.Label(label=names.get(name) or _(name), xalign=0), 0, line, 1, 1)
             table.attach(scale, 1, line, 1, 1)
-        x, y, w, _h, _key = next(hit for hit in self.keys if hit[4].name == button)
-        self._popover((x, y, w, 1), table).connect("closed", lambda _p: self.config.change())
+        x, y, w, _h, _key = next((hit for hit in self.keys if hit[4].name == button), (self._extent()[0] / 2, 0, 1, 1, None))
+        self._popover((x, y, w, 1), table).connect("closed", lambda _p: save())
 
     def _letter(self, letter):
         """The key of a shortcut letter in the current layout."""
@@ -913,7 +929,7 @@ class KeyboardWindow(Gtk.Window):
         elif action == "@ghost":
             moved, self.ghosting = self.ghosting[3], None
             if moved:
-                self.config.change(ghost=self.config["ghost"])
+                self.config.change()
             else:
                 self._open_quick("@ghost")
         elif action == "@on_top":
@@ -1317,7 +1333,7 @@ class KeyboardWindow(Gtk.Window):
             self._landing(cr, colors)
         cr.translate(*self._origin)
         self._seen = self._see_through       # the keys fade away, their letters much less: they still have to be found
-        self._ink = .45 + .55 * self._seen
+        self._ink, self._edge = .45 + .55 * self._seen, .75 + .25 * self._seen  # and their borders least of all
         self._background(cr, width, height, colors)
         if self.floating:
             theme.rounded(cr, width / 2 - 28, FRAME + HANDLE / 2 - 2, 56, 4, 2)
@@ -1394,7 +1410,7 @@ class KeyboardWindow(Gtk.Window):
             theme.rounded(cr, x, y, w, h, radius)
             cr.set_source_rgba(*fill, alpha)
             cr.fill_preserve()
-            lit = GAME.get(key.name, 0) * self._seen if config["game"] and not self.panel else 0
+            lit = GAME.get(key.name, 0) * (.3 + .7 * self._seen) if config["game"] and not self.panel else 0
             if on or pressed:
                 cr.set_source_rgba(*colors["accent"], .34 if pressed else .18)
                 cr.fill_preserve()
@@ -1406,7 +1422,7 @@ class KeyboardWindow(Gtk.Window):
                 cr.fill_preserve()
                 on = True
             if on or edge:
-                cr.set_source_rgba(*colors["accent" if on else "line"], self._ink if on else alpha)
+                cr.set_source_rgba(*colors["accent" if on else "line"], self._edge)
                 cr.set_line_width(max(2, edge) if on else edge)
                 cr.stroke()
             cr.new_path()
@@ -1421,7 +1437,7 @@ class KeyboardWindow(Gtk.Window):
             self._icon(cr, key.legend[0], x + w / 2, y + h * .36, self.unit * .38, colors["accent" if on else "text"])
             self._text(cr, key.legend[1], x + w / 2, y + h * .76, self.unit * .27, colors["text"], w * .9)
         elif key.name == "@ghost":
-            self._text(cr, f'{config["ghost"]}%', x + w / 2, y + h / 2, self.unit * .28, colors["text"], w * .9)
+            self._text(cr, f'{config[self.ghost_key]}%', x + w / 2, y + h / 2, self.unit * .28, colors["text"], w * .9)
         elif key.kind == "action":
             self._icon(cr, key.legend, x + w / 2, y + h / 2, min(self.unit * .30, h * .44), colors["text"])
         elif key.kind == "char":
@@ -1448,7 +1464,7 @@ class KeyboardWindow(Gtk.Window):
             cr.set_source_rgba(*colors["accent"], .34)
             cr.fill_preserve()
         if pressed or config["border"]:
-            cr.set_source_rgba(*colors["accent" if pressed else "line"], 1 if pressed else alpha)
+            cr.set_source_rgba(*colors["accent" if pressed else "line"], 1 if pressed else self._edge)
             cr.set_line_width(max(2, config["border"]) if pressed else config["border"])
             cr.stroke()
         cr.new_path()

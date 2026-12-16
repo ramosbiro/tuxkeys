@@ -370,7 +370,7 @@ class SettingsWindow(Gtk.Window):
                              line(_("corners"), self._slider("corners", 0, 50, self._look)),
                              line(_("spacing"), self._slider("spacing", 0, 10, self._look)),
                              line(_("border"), self._slider("border", 0, 4, self._look)),
-                             line(_("opacity"), self._slider("key_opacity", 10, 100, self._look)),
+                             line(_("opacity"), self._slider("key_opacity", 0, 100, self._look)),
                              self._switch(_("raised"), config["raised"], lambda v: self._look(raised=v))), False, False, 0)
 
         fonts = Gtk.ComboBoxText()
@@ -522,7 +522,8 @@ class SettingsWindow(Gtk.Window):
                    line(_("size"), self._slider("height", 20, 65, self._place)), line(f'{_("size")}: {_("float")}', self._slider("float_height", 16, 65, self._place))]
         if self.keyboard.layered:
             placing.append(self._switch(_("reserve"), config["reserve_space"], lambda v: self._place(reserve_space=v)))
-        placing += [self._switch(_("fit"), config["fit"], self.keyboard.set_fit), self._switch(_("on_top"), config["on_top"], self.keyboard.set_on_top), line(_("ghost"), self._slider("ghost", 10, 100, self._look)), label(_("on_top_note"), "soft", wrap=True)]
+        ghost = self._slider(self.keyboard.ghost_key, 0, 100, lambda **value: self._look(**{self.keyboard.ghost_key: next(iter(value.values()))}))
+        placing += [self._switch(_("fit"), config["fit"], self.keyboard.set_fit), self._switch(_("on_top"), config["on_top"], lambda v: (self.keyboard.set_on_top(v), ghost.set_value(config[self.keyboard.ghost_key]))), line(_("ghost"), ghost), label(_("on_top_note"), "soft", wrap=True)]
         page.pack_start(card(*placing), False, False, 0)
         page.pack_start(card(label(_("keys"), "heading"),
                              self._switch(_("emoji_row"), config["emoji_row"], lambda v: self._place(emoji_row=v)),

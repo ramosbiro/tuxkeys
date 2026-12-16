@@ -17,7 +17,7 @@ DEFAULTS = {
     # place
     "place": "full",  # full, top, split, float, left or right; heights in % of the screen, float_shape is the width in % of the height
     "height": 35, "float_height": 35, "float_shape": 245, "reserve_space": True, "position": None,
-    "on_top": False, "ghost": 45, "fit": False,  # above full-screen windows too; how much of it is seen there, in %; or the game above the keyboard
+    "on_top": False, "ghost": 45, "ghost_plain": 100, "fit": False,  # above full-screen windows too; how much of it is seen over them and elsewhere, in %; or the game above the keyboard
     # touchpad
     "touchpad": "off", "pad_side": "right", "pad_speed": 14, "pad_fine": 35, "pad_scroll": 10, "pad_double": 260, "pad_halves": True, "pad_natural": True, "pad_three": "drag",  # off, left or right; speeds in tenths, fine aim in % of it, time for the second touch in ms; three fingers: drag or swipe
     "pad_buttons": [["back", []], ["forward", []], ["lock", []], ["fine", []], ["keys", [["LEFTCTRL", "C"]]], ["keys", [["LEFTCTRL", "V"]]], ["keys", [["LEFTCTRL", "Z"]]], ["", []]],
@@ -30,7 +30,7 @@ DEFAULTS = {
     "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "updates": True, "update_checked": 0, "version": "", "starts": 0, "donation_seen": False,
     "plasma_keyboard": None,  # what Plasma's own keyboard was set to before it was paused
 }
-LIMITS = {"opacity": (0, 100), "key_opacity": (10, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65), "float_height": (16, 65), "float_shape": (80, 400), "ghost": (10, 100), "pad_speed": (3, 40), "pad_fine": (10, 80), "pad_scroll": (3, 40), "pad_double": (150, 600),
+LIMITS = {"opacity": (0, 100), "key_opacity": (0, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65), "float_height": (16, 65), "float_shape": (80, 400), "ghost": (0, 100), "ghost_plain": (0, 100), "pad_speed": (3, 40), "pad_fine": (10, 80), "pad_scroll": (3, 40), "pad_double": (150, 600),
           "joy_size": (0, 120), "joy_opacity": (10, 100), "joy_fill": (0, 100), "joy_dead": (0, 40), "joy_precision": (10, 30), "joy_reach": (35, 100), "joy_diagonals": (0, 100), "joy_mouse": (3, 40)}
 CHOICES = {"joy_place": gamepad.PLACES, "joy_style": gamepad.STYLES, "joy_cross": ("disc", "arms"), "joy_stick": ("fixed", "floating"), "joy_slide": ("first", "move", "add")}
 LOOK = ("theme", "colors", "fill", "image", "opacity", "key_opacity", "corners", "spacing", "border", "raised", "font", "bold", "letter_size")

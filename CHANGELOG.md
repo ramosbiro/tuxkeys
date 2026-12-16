@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.5 (2026-12-16)
+
+- The opacity is obeyed at once everywhere: in game mode, with the keyboard docked or floating, and from the tools, where the keys come back to show the change.
+- Its button has three controls: the whole keyboard, the keys and the background, each down to zero. Solid keys over a clear background, for instance.
+- Borders stay bright when the keys fade away, and so does the light of the game keys.
+
 ## 0.3.4 (2026-12-16)
 
 - Updates can be seen: a bar shows the download with its percentage, and the Install button appears when it ends. While it looks or installs, the bar moves too.
