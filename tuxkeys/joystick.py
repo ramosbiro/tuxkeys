@@ -19,9 +19,10 @@ COLORS = {"line": "#ffffff", "fill": "#0c1014", "text": "#ffffff", "press": "#3d
 EDIT, CHOSEN = (1, .796, .341), (.36, .93, .55)                    # while editing: every control, and the one being moved
 FACES = {"xbox": {"A": "#6fd66a", "B": "#f2665b", "X": "#5aa9f5", "Y": "#f5c84c"}, "playstation": {"A": "#7fb2ea", "B": "#f0736a", "X": "#e79ac4", "Y": "#5fcfb0"}, "nintendo": {}}
 SNAP, HANDLE = .02, 15                                        # grid, in heights of the screen; radius of the corner that resizes
+ARROWS = {"UP": "↑", "DOWN": "↓", "LEFT": "←", "RIGHT": "→"}
 NAMES = {"pad:GUIDE": "joy_guide", "pad:VIEW": "joy_view", "pad:MENU": "joy_start", "pad:LS": "joy_click_left", "pad:RS": "joy_click_right", "mouse:left": "pad_left", "mouse:right": "pad_right", "mouse:middle": "pad_middle",
          "mouse:back": "pad_back", "mouse:forward": "pad_forward", "mouse:wheel_up": "joy_wheel_up", "mouse:wheel_down": "joy_wheel_down", "tux:keyboard": "joy_keyboard", "tux:menu": "joy_menu"}
-TABS = {"pad": [f"pad:{n}" for n in ("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "LS", "RS", "VIEW", "MENU", "GUIDE")],
+TABS = {"pad": [f"pad:{n}" for n in ("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "UP", "DOWN", "LEFT", "RIGHT", "VIEW", "MENU", "GUIDE", "LS", "RS")],
         "mouse": [f"mouse:{n}" for n in ("left", "right", "middle", "back", "forward", "wheel_up", "wheel_down")] + ["tux:keyboard"],
         "keys": [n for n in KEYS if n not in ("HENKAN", "KATAKANAHIRAGANA", "MUHENKAN", "HANGEUL", "HANJA", "YEN", "RO", "102ND", "COMPOSE")]}
 STYLE = """
@@ -151,6 +152,16 @@ class JoystickWindow(Gtk.Window):
     def restyle(self):
         self._style.load_from_data(STYLE.format(**theme.colors(self.config)).encode())
         self.area.queue_draw()
+
+    def save(self, name):
+        """The layout on the screen, for one game."""
+        self.config["joy_saved"][name] = {"place": self.config["joy_place"], "controls": [dict(c) for c in self.pad.controls]}
+        self.config.change()
+
+    def use(self, name):
+        one = self.config["joy_saved"][name]
+        self.config["joy_layouts"][one["place"]] = gamepad.clean(one["controls"])
+        self.set_place(one["place"])
 
     def set_place(self, place):
         self.pad.cancel()
@@ -470,7 +481,10 @@ class JoystickWindow(Gtk.Window):
         if name in NAMES:
             return _(NAMES[name])
         kind, _colon, what = name.partition(":")
-        return gamepad.LABELS[self.config["joy_style"]].get(what, what) if kind == "pad" else self.app.window.macro_name([name])
+        return self._pad_label(what) if kind == "pad" else self.app.window.macro_name([name])
+
+    def _pad_label(self, what):
+        return ARROWS.get(what) or gamepad.LABELS[self.config["joy_style"]].get(what, what)
 
     def describe(self, control):
         if control["kind"] != "button":
@@ -484,7 +498,7 @@ class JoystickWindow(Gtk.Window):
         does = control["does"]
         if len(does) != 1:
             return "⋯" if len(does) else ""
-        names = [gamepad.LABELS[self.config["joy_style"]].get(n[4:], n[4:]) if n.startswith("pad:") else n if ":" in n else self.app.window.macro_name([n]) for n in does[0]]
+        names = [self._pad_label(n[4:]) if n.startswith("pad:") else n if ":" in n else self.app.window.macro_name([n]) for n in does[0]]
         return "+".join(names)
 
     # ---- drawing --------------------------------------------------------------------------

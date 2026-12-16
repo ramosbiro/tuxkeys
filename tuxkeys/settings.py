@@ -5,7 +5,7 @@ import time
 import cairo
 from gi.repository import Gdk, Gtk, Pango
 
-from . import pad, store, theme, voice, words, xkb
+from . import gamepad, pad, store, theme, voice, words, xkb
 from .about import build_about
 from .accounts import NoKeyring
 from .i18n import _, language
@@ -182,7 +182,7 @@ class SettingsWindow(Gtk.Window):
         self._side = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
         self._side.get_style_context().add_class("side")
         self._names, self._recording = [], None
-        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("layouts", self._layouts), ("voice", self._voice), ("accounts", self._accounts), ("backup", self._backup), ("about", lambda: build_about(app, card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), label(_("update_note"), "soft", wrap=True))))):
+        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("joystick", self._joystick), ("layouts", self._layouts), ("voice", self._voice), ("accounts", self._accounts), ("backup", self._backup), ("about", lambda: build_about(app, card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), label(_("update_note"), "soft", wrap=True))))):
             scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             content = build()
             content.set_border_width(18)
@@ -509,6 +509,122 @@ class SettingsWindow(Gtk.Window):
         button.get_style_context().add_class("main")
         handlers = [self.connect("key-press-event", pressed), self.connect("key-release-event", released)]
         self._recording = finish
+
+    # ---- the gamepad on the screen ------------------------------------------
+
+    def _joystick(self):
+        page, config = box(16), self.config
+
+        def change(**values):
+            config.change(**values)
+            if self.app.joystick:
+                self.app.joystick.refresh()
+
+        def choice(key, options):
+            return self._choice([(o, _(f"joy_{o}")) for o in options], config[key], lambda v: change(**{key: v}))
+
+        def switch(key, text):
+            return self._switch(_(text), config[key], lambda v: change(**{key: v}))
+        start = Gtk.Button(label=_("joy_open"), halign=Gtk.Align.START)
+        start.get_style_context().add_class("main")
+        start.connect("clicked", lambda _b: (self.app.open_joystick(), self.destroy()))
+        page.pack_start(card(label(_("joystick"), "heading"), label(_("joy_note"), "soft", wrap=True), start), False, False, 0)
+
+        place = self._choice([(p, _("joy_" + p)) for p in gamepad.PLACES], config["joy_place"], lambda p: self.app.joystick.set_place(p) if self.app.joystick else config.change(joy_place=p))
+        page.pack_start(card(label(_("joy_look"), "heading"), place,
+                             self._choice([("xbox", "A B X Y"), ("playstation", "✕ ○ □ △"), ("nintendo", "B A Y X")], config["joy_style"], lambda v: change(joy_style=v)),
+                             line(_("joy_cross"), choice("joy_cross", ("disc", "arms"))),
+                             line(_("opacity"), self._slider("joy_opacity", 10, 100, change)),
+                             line(_("joy_fill"), self._slider("joy_fill", 0, 100, change)),
+                             switch("joy_faces", "joy_faces"), self._joy_colors(change), switch("joy_shake", "joy_shake")), False, False, 0)
+        page.pack_start(card(label(_("joy_sticks"), "heading"), choice("joy_stick", ("fixed", "floating")),
+                             line(_("joy_reach"), self._slider("joy_reach", 35, 100, change)), line(_("joy_dead"), self._slider("joy_dead", 0, 40, change)),
+                             line(_("joy_precision"), self._slider("joy_precision", 10, 30, change)), line(_("joy_mouse"), self._slider("joy_mouse", 3, 40, change)),
+                             switch("joy_tap_click", "joy_tap_click")), False, False, 0)
+        page.pack_start(card(label(_("joy_buttons"), "heading"), line(_("joy_diagonals"), self._slider("joy_diagonals", 0, 100, change)),
+                             label(_("joy_slide")), self._choice([("first", _("joy_first")), ("move", _("joy_move")), ("add", _("joy_add_to"))], config["joy_slide"], lambda v: change(joy_slide=v))), False, False, 0)
+        self._saved = box(6)
+        self._fill_saved()
+        name, keep = Gtk.Entry(placeholder_text=_("joy_name"), max_length=40), Gtk.Button(label=_("joy_save"))
+
+        def save(_widget):
+            from .joystick import JoystickWindow
+            text = name.get_text().strip()
+            if text:
+                (self.app.joystick or JoystickWindow(self.app, config)).save(text)
+                name.set_text("")
+                self._fill_saved()
+        keep.connect("clicked", save)
+        name.connect("activate", save)
+        row = box(10, True)
+        row.pack_start(name, True, True, 0)
+        row.pack_start(keep, False, False, 0)
+        page.pack_start(card(label(_("joy_saved"), "heading"), label(_("joy_saved_note"), "soft", wrap=True), self._saved, row), False, False, 0)
+        return page
+
+    def _joy_colors(self, change):
+        """Four colors of its own; the editor opens under them."""
+        from .joystick import COLORS
+        column, row, chosen = box(10), box(8, True), [None]
+
+        def color(part):
+            return self.config["joy_colors"].get(part, COLORS[part])
+        editor = ColorEditor(lambda value: (change(joy_colors={**self.config["joy_colors"], chosen[0]: value}), row.queue_draw()))
+        editor.set_no_show_all(True)
+
+        def draw(area, cr, part):
+            width, height = area.get_allocated_width(), area.get_allocated_height()
+            theme.rounded(cr, 1.5, 1.5, width - 3, height - 3, 9)
+            cr.set_source_rgb(*theme.rgb(color(part)))
+            cr.fill_preserve()
+            cr.set_source_rgba(.5, .5, .5, 1)
+            cr.set_line_width(3 if part == chosen[0] else 1)
+            cr.stroke()
+
+        def edit(part):
+            chosen[0] = part
+            editor.set_color(color(part))
+            editor.set_no_show_all(False)
+            editor.show_all()
+            row.queue_draw()
+        for part, text in (("line", "border"), ("fill", "background"), ("text", "letters"), ("press", "joy_press")):
+            dot, inside, button = Gtk.DrawingArea(width_request=44, height_request=30, halign=Gtk.Align.CENTER), box(4), Gtk.Button()
+            dot.connect("draw", draw, part)
+            caption = label(_(text))
+            caption.set_xalign(.5)
+            inside.pack_start(dot, False, False, 0)
+            inside.pack_start(caption, False, False, 0)
+            button.add(inside)
+            button.connect("clicked", lambda _b, p=part: edit(p))
+            row.pack_start(button, True, True, 0)
+        column.pack_start(row, False, False, 0)
+        column.pack_start(editor, False, False, 0)
+        return column
+
+    def _fill_saved(self):
+        for child in self._saved.get_children():
+            self._saved.remove(child)
+
+        def use(name):
+            self.app.open_joystick()
+            self.app.joystick.use(name)
+            self.destroy()
+
+        def forget(name):
+            del self.config["joy_saved"][name]
+            self.config.change()
+            self._fill_saved()
+        for name in sorted(self.config["joy_saved"], key=str.casefold):
+            row = box(8, True)
+            text = label(name)
+            text.set_ellipsize(Pango.EllipsizeMode.END)
+            row.pack_start(text, True, True, 0)
+            for caption, action in (("joy_use", use), ("remove", forget)):
+                button = Gtk.Button(label=_(caption))
+                button.connect("clicked", lambda _b, n=name, a=action: a(n))
+                row.pack_end(button, False, False, 0)
+            self._saved.pack_start(row, False, False, 0)
+        self._saved.show_all()
 
     # ---- voice -----------------------------------------------------------
 

@@ -172,7 +172,8 @@ class VirtualGamepad(_Device):
     One button more or less would shift the numbers games count them by. Sticks go from -1 to 1, up and right."""
     ANSWERS = {"A": 0x130, "B": 0x131, "X": 0x133, "Y": 0x134, "LB": 0x136, "RB": 0x137, "VIEW": 0x13A, "MENU": 0x13B, "GUIDE": 0x13C, "LS": 0x13D, "RS": 0x13E}
     TRIGGERS, STICKS, _HAT = {"LT": 2, "RT": 5}, {"left": (0, 1), "right": (3, 4)}, (0x10, 0x11)
-    BUTTONS = (*ANSWERS, *TRIGGERS)
+    CROSS = {"UP": (0x11, -1), "DOWN": (0x11, 1), "LEFT": (0x10, -1), "RIGHT": (0x10, 1)}
+    BUTTONS = (*ANSWERS, *TRIGGERS, *CROSS)
     events, codes, name, product = (_EV_KEY, _EV_ABS, _EV_FF), tuple(ANSWERS.values()), "Microsoft X-Box 360 pad", 0x028E
     absolute = {**{axis: (-32768, 32767, 0) for pair in STICKS.values() for axis in pair}, **{axis: (0, 255, 0) for axis in TRIGGERS.values()}, **{axis: (-1, 1, 0) for axis in _HAT}}
 
@@ -198,12 +199,16 @@ class VirtualGamepad(_Device):
     def press(self, name):
         if name in self.TRIGGERS:
             self.trigger(name, 1)
+        elif name in self.CROSS:
+            self._set(dict([self.CROSS[name]]))
         else:
             super().press(self.ANSWERS.get(name, name))
 
     def release(self, name):
         if name in self.TRIGGERS:
             self.trigger(name, 0)
+        elif name in self.CROSS:
+            self._set({self.CROSS[name][0]: 0})
         else:
             super().release(self.ANSWERS.get(name, name))
 
