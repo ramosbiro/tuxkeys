@@ -442,7 +442,7 @@ class SettingsWindow(Gtk.Window):
         buttons, row = self.config["pad_buttons"], box(6)
         chooser, record = Gtk.ComboBoxText(), Gtk.Button()
         for action in pad.ACTIONS:
-            chooser.append(action or "none", _("pad_" + {"": "none", "fine": "aim"}.get(action, action)))
+            chooser.append(action or "none", _("pad_" + {"": "none", "fine": "aim", "double": "twice"}.get(action, action)))
         chooser.set_active_id(buttons[index][0] or "none")
 
         def show():
