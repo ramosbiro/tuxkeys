@@ -7,10 +7,10 @@ from tuxkeys.keycodes import KEYS
 class LayoutTest(unittest.TestCase):
     def test_rows_are_full_and_every_key_is_real(self):
         for standard in ("ansi", "iso", "abnt2", "jis", "ks"):
-            for row in geometry.rows(standard):
+            for row in geometry.rows(standard) + geometry.rows(standard, functions=False):
                 self.assertEqual(sum(k.weight for k in row), 1600, standard)
                 for key in row:
-                    self.assertGreaterEqual(key.weight, 70)
+                    self.assertGreaterEqual(key.weight, 50)
                     self.assertTrue(key.kind == "action" or key.name in KEYS, key.name)
 
     def test_known_legends(self):

@@ -48,7 +48,19 @@ def _row_bottom(standard):
     return [k._replace(weight=spare) if k.name == "SPACE" else k for k in row]
 
 
-def rows(standard):
+def rows(standard, functions=True):
+    """Without the function row, Esc moves down next to the digits."""
+    result = _rows(standard)
+    if functions:
+        return result
+    second = [_func("ESC", "Esc")] + [k._replace(weight=100) if k.name == "BACKSPACE" and k.weight > 100 else k for k in result[1]]
+    spare = 1600 - sum(k.weight for k in second)  # JIS has one key more: the wide keys give way
+    if spare < 0:
+        second = [k._replace(weight=k.weight - 50) if k.name in ("ESC", "INSERT") else k for k in second]
+    return [second] + result[2:]
+
+
+def _rows(standard):
     backspace = Key("BACKSPACE", 200, "func", "⌫")
     digits = ["GRAVE"] + list("1234567890") + ["MINUS", "EQUAL"]
     extra = []
