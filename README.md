@@ -70,7 +70,7 @@ Python 3, GTK 3, Cairo and Pango for the window and the keys; Wayland layer-shel
 
 Next: a touchpad next to the keys, offline voice typing, and accounts kept in the system keyring. See the [roadmap](docs/ROADMAP.md).
 
-TuxKeys is one of three siblings: [TuxVolt](https://github.com/ramosbiro/tuxvolt) controls the hardware, and TuxGrip, soon, the built-in controllers of handhelds.
+TuxKeys is one of three siblings: [TuxVolt](https://github.com/ramosbiro/tuxvolt) controls the hardware, and [TuxGrip](https://github.com/ramosbiro/tuxgrip) sets up the built-in controllers of handhelds.
 
 ## License
 
