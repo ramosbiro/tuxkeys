@@ -18,10 +18,10 @@ class Recorder:
 
 class PadTest(unittest.TestCase):
     def setUp(self):
-        self.mouse, self.keys, self.waiting = Recorder(), Recorder(), []
-        self.config = {"pad_speed": 10, "pad_fine": 50, "pad_halves": True, "pad_natural": True, "game": True,
+        self.mouse, self.touchpad, self.keys, self.waiting = Recorder(), Recorder(), Recorder(), []
+        self.config = {"pad_speed": 10, "pad_fine": 50, "pad_halves": True, "pad_natural": True, "pad_three": "drag", "game": True,
                        "pad_buttons": clean_buttons([["back", []], ["fine", []], ["lock", []], ["double", []], ["keys", [["LEFTCTRL", "C"]]], ["keys", [["A"], ["B"]]]])}
-        self.pad = Pad(self.mouse, self.keys, self.config, lambda ms, act: self.waiting.append(act))
+        self.pad = Pad(self.mouse, self.touchpad, self.keys, self.config, lambda ms, act: self.waiting.append(act))
         self.pad.place(0, 0, 600, 300)
         x, y, w, h = self.pad.surface
         self.left, self.right, self.up, self.low = x + w * .25, x + w * .75, y + h * .3, y + h * .95
@@ -112,6 +112,62 @@ class PadTest(unittest.TestCase):
         log = self.mouse.take()
         self.assertEqual({m[0] for m in log}, {"wheel"})
         self.assertGreater(sum(m[1] for m in log), 120 * 3)  # the page follows the fingers down
+        self.assertTrue(self.pad.up("a", 1.23))  # and goes on by itself
+        self.assertTrue(self.pad.spin(.016))
+        self.assertGreater(self.mouse.take()[0][1], 0)
+        self.assertEqual(self.touchpad.take(), [])
+
+    def several(self, paths, start=0, seconds=.3, steps=20):
+        """Each path is ((x, y), (x, y)); returns True if something goes on by itself."""
+        self.config["game"] = False
+        for i, (a, _b) in enumerate(paths):
+            self.pad.down(*a, i, start + i * .01)
+        for step in range(1, steps + 1):
+            for i, (a, b) in enumerate(paths):
+                self.pad.moved(*(p + (q - p) * step / steps for p, q in zip(a, b)), i, start + .05 + seconds * step / steps)
+        return [self.pad.up(i, start + .4 + seconds) for i in range(len(paths))]
+
+    def test_pinch_and_turn_go_to_the_desktop(self):
+        x, y = (self.left + self.right) / 2, self.up
+        for paths in ((((x - 20, y), (x - 80, y)), ((x + 20, y), (x + 80, y))),            # apart
+                      (((x - 80, y), (x - 20, y)), ((x + 80, y), (x + 20, y))),            # together
+                      (((x - 60, y), (x, y - 60)), ((x + 60, y), (x, y + 60))),             # around each other
+                      (((x - 60, y), (x - 60, y)), ((x + 10, y), (x + 80, y)))):            # one stays
+            self.several(paths)
+            log = self.touchpad.take()
+            self.assertEqual(log[-1], ("touch", None))
+            self.assertTrue(all(len(points) == 2 for _n, points in log[:-1]))
+            self.assertGreater(len(log), 10)
+            self.assertEqual(self.mouse.take(), [])
+
+    def test_three_fingers(self):
+        paths = [((self.left + i * 40, self.up), (self.left + i * 40 + 100, self.up + 20)) for i in range(3)]
+        self.several(paths)
+        log = self.mouse.take()
+        self.assertEqual((log[0], log[-1]), (("press", "left"), ("release", "left")))
+        self.assertGreater(sum(m[1] for m in log if m[0] == "move"), 50)
+        self.config["pad_three"] = "swipe"
+        self.several(paths, 5)
+        self.assertEqual(self.mouse.take(), [])
+        self.assertEqual(len(self.touchpad.take()[0][1]), 3)
+        for i in range(3):
+            self.pad.down(self.left + i * 40, self.up, i, 9 + i * .01)
+        for i in range(3):
+            self.pad.up(i, 9.1 + i * .01)
+        self.assertEqual(self.mouse.take(), [("press", "middle")])
+
+    def test_four_fingers_never_click(self):
+        self.config["game"] = False
+        for i in range(4):
+            self.pad.down(self.left + i * 30, self.up, i, i * .01)
+        for i in range(4):
+            self.pad.up(i, .1)
+        self.pad.cancel()
+        self.assertNotIn("press", [m[0] for m in self.mouse.take()])
+        self.touchpad.take()
+        self.several([((self.left + i * 30, self.up), (self.left + i * 30 + 90, self.up)) for i in range(4)], 3)
+        self.assertEqual(self.mouse.take(), [])
+        self.assertEqual(len(self.touchpad.take()[0][1]), 4)
 
     def test_the_wheel_turns_and_goes_on(self):
         x, y, w, h = self.pad.wheel_box

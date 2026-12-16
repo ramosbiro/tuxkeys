@@ -11,6 +11,10 @@
 
 The wheel is between the two clicks, like on a mouse: one finger for each of the three. A finger that
 starts on it may go on over the surface, so there is room to turn it.
+
+One finger: moves, touches to click, touches again and holds to drag.
+Two: touch for the right click, slide to scroll; apart, together or around each other go to the desktop as they are.
+Three: touch for the middle click, slide to drag or to switch workspaces. Four and five: the gestures of the desktop.
 """
 import math
 
@@ -20,10 +24,12 @@ BUTTONS = 8
 MOUSE = ("left", "right", "middle", "back", "forward")
 ACTIONS = ("", *MOUSE, "double", "lock", "fine", "keys")
 TAP_TIME, TAP_AGAIN, TAP_SLOP = .20, .26, 9    # seconds, seconds, pixels
+LANDING = .055                                  # seconds for the other fingers to arrive before deciding what they do
 CLICK = 28                                      # ms a click lasts: some games miss anything shorter
 CLICK_BAR = .30                                 # share of the surface that clicks at once, for holding and dragging
 NOTCH, NOTCH_UNITS = 20, 120                    # pixels of finger and kernel units for each step of the wheel
 FRICTION, SLOWEST, FASTEST = 2.4, 26, 5200      # of the wheel left spinning: per second, pixels per second
+UNITS = 4.4                                     # of the virtual touchpad for each pixel: about its size on the screen
 FINGERS_PER_NOTCH = 26                          # pixels of two fingers for each step
 
 
@@ -78,8 +84,8 @@ class Wheel:
 
 
 class Pad:
-    def __init__(self, mouse, keyboard, config, later):
-        self.mouse, self.keyboard, self.config, self.later = mouse, keyboard, config, later
+    def __init__(self, mouse, touchpad, keyboard, config, later):
+        self.mouse, self.touchpad, self.keyboard, self.config, self.later = mouse, touchpad, keyboard, config, later
         self.wheel = Wheel()
         self.box = self.surface = self.wheel_box = (0, 0, 0, 0)
         self.boxes = []                     # of the 8 buttons
@@ -88,7 +94,9 @@ class Pad:
         self._held = {}                     # pointer -> index of a button
         self._tapped = None                 # (when, mouse button) of the last tap
         self._rest = [0.0, 0.0]             # movement smaller than one unit
-        self._scroll_rest = [0.0, 0.0]
+        self._scroll_rest, self._glide, self._trace = [0.0, 0.0], [0.0, 0.0], []
+        self._gesture = None                # what several fingers are doing: None, "wait", "scroll", "drag" or "desktop"
+        self._most, self._began, self._landed = 0, 0, 0     # fingers of this gesture, when it started, when the last one came
 
     # ---- where ------------------------------------------------------------
 
@@ -149,7 +157,8 @@ class Pad:
             self._fingers[pointer] = {"kind": "wheel", "start": (x, y), "since": now, "moved": False}
         elif self._inside(self.surface, x, y):
             finger = {"kind": "point", "start": (x, y), "last": (x, y), "at": now, "since": now, "moved": False}
-            others = [f for f in self._fingers.values() if f["kind"] == "point" and "button" not in f]
+            self._glide = [0.0, 0.0]
+            others = self._free()
             if y >= self.bar:
                 finger["button"] = self.side_of(x)
                 self.mouse.press(finger["button"])
@@ -157,8 +166,7 @@ class Pad:
                 finger["button"] = self._tapped[1]
                 self.mouse.press(finger["button"])
             elif others and not self.config["game"]:
-                for other in others + [finger]:
-                    other["kind"] = "scroll"
+                self._join(others, finger, now)
             self._fingers[pointer] = finger
         self._tapped = None
         return None
@@ -166,6 +174,10 @@ class Pad:
     def moved(self, x, y, pointer, now):
         finger = self._fingers.get(pointer)
         if not finger:
+            return
+        if finger["kind"] == "many":
+            self._together(finger, x, y, now)
+        if finger["kind"] in ("many", "late"):
             return
         if not finger["moved"]:
             if math.hypot(x - finger["start"][0], y - finger["start"][1]) < TAP_SLOP and now - finger["since"] < TAP_TIME:
@@ -179,10 +191,7 @@ class Pad:
         dx, dy = x - finger["last"][0], y - finger["last"][1]
         seconds = max(.001, now - finger["at"])
         finger["last"], finger["at"] = (x, y), now
-        if finger["kind"] == "scroll":
-            self._scroll(dx / 2, dy / 2)
-        else:
-            self._point(dx, dy, seconds)
+        self._point(dx, dy, seconds)
 
     def up(self, pointer, now):
         """Returns True when the wheel goes on turning by itself."""
@@ -199,9 +208,8 @@ class Pad:
             if quick:
                 self._click("middle")
             return not quick and self.wheel.drop(now)
-        elif finger["kind"] == "scroll":
-            if quick and not any(f["kind"] == "scroll" for f in self._fingers.values()):
-                self._click("right")  # two fingers at once
+        elif finger["kind"] == "many":
+            return self._part(now)
         elif quick:
             side = self.side_of(finger["start"][0])
             self._click(side)
@@ -210,13 +218,107 @@ class Pad:
 
     def spin(self, seconds):
         self._roll(self.wheel.spin(seconds))
-        return self.wheel.speed != 0
+        if any(self._glide):
+            self._scroll(*(v * seconds for v in self._glide))
+            self._glide = [v * math.exp(-FRICTION * seconds) for v in self._glide]
+            if math.hypot(*self._glide) < SLOWEST:
+                self._glide = [0.0, 0.0]
+        return self.wheel.speed != 0 or any(self._glide)
 
     def cancel(self):
         self._fingers.clear()
         self._held.clear()
-        self.wheel.speed, self.locked, self._tapped = 0.0, False, None
+        self.wheel.speed, self.locked, self._tapped, self._gesture, self._glide = 0.0, False, None, None, [0.0, 0.0]
         self.mouse.release_all()
+        self.touchpad.release_all()
+
+    # ---- several fingers ----------------------------------------------------
+
+    def _free(self):
+        """Fingers that move or touch, not the ones holding a click."""
+        return [f for f in self._fingers.values() if f["kind"] in ("point", "many") and "button" not in f]
+
+    def _join(self, others, finger, now):
+        if self._gesture not in (None, "wait"):
+            finger["kind"] = "late"  # the gesture has already begun without it
+            return
+        if not self._gesture:
+            self._gesture, self._began, self._most = "wait", min(f["since"] for f in others), 0
+        for each in others + [finger]:
+            each["kind"], each["start"], each["moved"] = "many", each["last"], False
+        self._most, self._landed = max(self._most, len(others) + 1), now
+
+    def _together(self, finger, x, y, now):
+        before, finger["last"] = finger["last"], (x, y)
+        fingers = [f for f in self._fingers.values() if f["kind"] == "many"]
+        if self._gesture == "wait":
+            self._decide(fingers, now)
+            return
+        dx, dy = ((a - b) / len(fingers) for a, b in zip((x, y), before))
+        if self._gesture == "scroll":
+            self._trace = [t for t in self._trace if now - t[0] < .09] + [(now, dx, dy)]
+            self._scroll(dx, dy)
+        elif self._gesture == "drag":
+            seconds, finger["at"] = max(.001, now - finger["at"]), now
+            self._point(dx, dy, seconds / len(fingers))
+        elif self._gesture == "desktop":
+            self._forward(fingers, "last")
+
+    def _decide(self, fingers, now):
+        """Nothing happens until it is clear what the fingers want."""
+        moves = [tuple(a - b for a, b in zip(f["last"], f["start"])) for f in fingers]
+        most = max(math.hypot(*m) for m in moves)
+        if most < TAP_SLOP or now - self._landed < LANDING:
+            return
+        if len(fingers) == 2:
+            (ax, ay), (bx, by) = moves
+            along = ax * bx + ay * by
+            least = min(math.hypot(*m) for m in moves)
+            if along > 0 and least > TAP_SLOP * .4 and along > .5 * math.hypot(ax, ay) * math.hypot(bx, by):
+                self._gesture, self._trace = "scroll", []
+            elif along < 0 and least > TAP_SLOP * .4 or most > TAP_SLOP * 2.6:  # one finger may stay where it is
+                self._gesture = "desktop"
+            else:
+                return
+        elif len(fingers) == 3 and self.config["pad_three"] == "drag":
+            self._gesture = "drag"
+            self.mouse.press("left")
+        else:
+            self._gesture = "desktop"
+        for finger in fingers:
+            finger["at"] = now
+        if self._gesture == "desktop":
+            self._forward(fingers, "start")
+            self._forward(fingers, "last")
+
+    def _forward(self, fingers, when):
+        """The fingers as they are, from the middle of where they started."""
+        middle = [sum(f["start"][axis] for f in fingers) / len(fingers) for axis in (0, 1)]
+        self.touchpad.touch([tuple((v - m) * UNITS for v, m in zip(f[when], middle)) for f in fingers])
+
+    def _part(self, now):
+        """One finger left. The others wait for it to end too, so that the pointer does not jump."""
+        left, gesture = [f for f in self._fingers.values() if f["kind"] == "many"], self._gesture
+        if gesture == "wait":
+            if left:
+                return False
+            if now - self._began < TAP_TIME * 1.6:
+                self._click({2: "right", 3: "middle"}.get(self._most, "right") if self._most < 4 else None)
+        elif gesture == "scroll":
+            recent = [t for t in self._trace if now - t[0] < .09]
+            if len(recent) > 2:
+                seconds = max(.02, recent[-1][0] - recent[0][0])
+                self._glide = [max(-FASTEST, min(FASTEST, sum(t[axis] for t in recent[1:]) / seconds)) for axis in (1, 2)]
+                if math.hypot(*self._glide) < SLOWEST * 4:
+                    self._glide = [0.0, 0.0]
+        elif gesture == "drag":
+            self.mouse.release("left")
+        elif gesture == "desktop":
+            self.touchpad.touch(None)
+        for finger in left:
+            finger["kind"] = "late"
+        self._gesture = None
+        return any(self._glide)
 
     # ---- what they do -------------------------------------------------------
 
@@ -251,6 +353,8 @@ class Pad:
             self.mouse.wheel(whole[0], sideways=True)
 
     def _click(self, name, times=1):
+        if not name:
+            return
         self.mouse.press(name)
 
         def release():

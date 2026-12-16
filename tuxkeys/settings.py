@@ -381,6 +381,7 @@ class SettingsWindow(Gtk.Window):
                    line(_("size"), self._slider("height", 20, 65, self._place)), line(f'{_("size")}: {_("float")}', self._slider("float_height", 16, 65, self._place))]
         if self.keyboard.layered:
             placing.append(self._switch(_("reserve"), config["reserve_space"], lambda v: self._place(reserve_space=v)))
+        placing += [self._switch(_("on_top"), config["on_top"], self.keyboard.set_on_top), line(_("ghost"), self._slider("ghost", 10, 100, self._look)), label(_("on_top_note"), "soft", wrap=True)]
         page.pack_start(card(*placing), False, False, 0)
         page.pack_start(card(label(_("keys"), "heading"),
                              self._switch(_("emoji_row"), config["emoji_row"], lambda v: self._place(emoji_row=v)),
@@ -418,6 +419,7 @@ class SettingsWindow(Gtk.Window):
                              line(_("pad_speed"), self._slider("pad_speed", 3, 40, remember)), line(_("pad_fine"), self._slider("pad_fine", 10, 80, remember)),
                              self._switch(_("pad_halves"), config["pad_halves"], lambda v: config.change(pad_halves=v)),
                              self._switch(_("pad_natural"), config["pad_natural"], lambda v: config.change(pad_natural=v)),
+                             line(_("pad_three"), self._choice([("drag", _("pad_drag")), ("swipe", _("pad_swipe"))], config["pad_three"], lambda v: config.change(pad_three=v))),
                              label(_("pad_note"), "soft", wrap=True)), False, False, 0)
         sides = box(18, True, homogeneous=True)
         for first, name in ((0, "left"), (4, "right")):

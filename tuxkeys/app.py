@@ -15,7 +15,7 @@ from .focus import FocusWatcher  # noqa: E402
 from .i18n import _  # noqa: E402
 from .rival import PlasmaKeyboard  # noqa: E402
 from .settings import SettingsWindow  # noqa: E402
-from .uinput import UInputError, VirtualKeyboard, VirtualMouse  # noqa: E402
+from .uinput import UInputError, VirtualKeyboard, VirtualMouse, VirtualTouchpad  # noqa: E402
 from .window import KeyboardWindow  # noqa: E402
 
 STARTS_BEFORE_ASKING = 20
@@ -79,6 +79,14 @@ class Mouse(Device):
             self._keyboard.wheel(units, sideways)
 
 
+class Touchpad(Device):
+    kind = VirtualTouchpad
+
+    def touch(self, points):
+        if self._keyboard:
+            self._keyboard.touch(points)
+
+
 class App(Gtk.Application):
     WEBSITE = "https://ramosbiro.github.io/tuxkeys/"
     CODE = "https://github.com/ramosbiro/tuxkeys"
@@ -86,12 +94,12 @@ class App(Gtk.Application):
     def __init__(self, layout=None, unique=True):
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
         super().__init__(application_id=APP_ID, flags=flags if unique else flags | Gio.ApplicationFlags.NON_UNIQUE)
-        self.fixed_layout, self.window, self.device, self.mouse, self.settings = layout, None, None, None, None
+        self.fixed_layout, self.window, self.device, self.mouse, self.touchpad, self.settings = layout, None, None, None, None, None
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
         Gtk.Settings.get_default().set_property("gtk-theme-name", "Adwaita")  # built into GTK: the same base everywhere
-        self.config, self.device, self.mouse = Config(), Device(), Mouse(connect=False)
+        self.config, self.device, self.mouse, self.touchpad = Config(), Device(), Mouse(connect=False), Touchpad(connect=False)
         source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
         self.window = KeyboardWindow(self, Board(self.device), source, self.config)
         self.watcher = FocusWatcher(self._field_focused)
@@ -141,6 +149,7 @@ class App(Gtk.Application):
             self.window.pad.cancel()
             self.rival.resume()
             self.mouse.close()
+            self.touchpad.close()
             self.device.close()
         Gtk.Application.do_shutdown(self)
 

@@ -15,8 +15,9 @@ DEFAULTS = {
     # place
     "place": "full",  # full, top, split, float, left or right; heights in % of the screen, float_shape is the width in % of the height
     "height": 35, "float_height": 35, "float_shape": 245, "reserve_space": True, "position": None,
+    "on_top": False, "ghost": 45,  # above full-screen windows too; how much of it is seen there, in %
     # touchpad
-    "touchpad": "off", "pad_side": "right", "pad_speed": 14, "pad_fine": 35, "pad_halves": True, "pad_natural": True,  # off, left or right; speed in tenths, fine aim in % of it
+    "touchpad": "off", "pad_side": "right", "pad_speed": 14, "pad_fine": 35, "pad_halves": True, "pad_natural": True, "pad_three": "drag",  # off, left or right; speed in tenths, fine aim in % of it; three fingers: drag or swipe
     "pad_buttons": [["back", []], ["forward", []], ["lock", []], ["fine", []], ["keys", [["LEFTCTRL", "C"]]], ["keys", [["LEFTCTRL", "V"]]], ["keys", [["LEFTCTRL", "Z"]]], ["", []]],
     # behavior
     "dictionaries": None, "my_words": [], "suggestions": True,  # None: the languages in use
@@ -24,7 +25,7 @@ DEFAULTS = {
     "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "starts": 0, "donation_seen": False,
     "plasma_keyboard": None,  # what Plasma's own keyboard was set to before it was paused
 }
-LIMITS = {"opacity": (0, 100), "key_opacity": (10, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65), "float_height": (16, 65), "float_shape": (80, 400), "pad_speed": (3, 40), "pad_fine": (10, 80)}
+LIMITS = {"opacity": (0, 100), "key_opacity": (10, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65), "float_height": (16, 65), "float_shape": (80, 400), "ghost": (10, 100), "pad_speed": (3, 40), "pad_fine": (10, 80)}
 LOOK = ("theme", "colors", "fill", "image", "opacity", "key_opacity", "corners", "spacing", "border", "raised", "font", "bold", "letter_size")
 
 
