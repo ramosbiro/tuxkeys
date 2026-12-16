@@ -5,9 +5,10 @@ import time
 import cairo
 from gi.repository import Gdk, Gtk, Pango
 
-from . import pad, store, theme, words, xkb
+from . import pad, store, theme, voice, words, xkb
 from .about import build_about
-from .i18n import _
+from .accounts import NoKeyring
+from .i18n import _, language
 from .keycodes import KEYS
 
 MOST_LAYOUTS, MOST_STEPS = 4, 12
@@ -50,6 +51,10 @@ STYLE = """
 .tux .donate button label {{ color: {accent}; font-weight: 700; }}
 .tux .number {{ font-size: 1.9em; font-weight: 800; }}
 """
+
+
+def voice_name(code):
+    return voice.NAMES.get(code) or words.NAMES.get(code, code)
 
 
 def box(spacing=8, horizontal=False, **properties):
@@ -177,7 +182,7 @@ class SettingsWindow(Gtk.Window):
         self._side = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
         self._side.get_style_context().add_class("side")
         self._names, self._recording = [], None
-        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("layouts", self._layouts), ("backup", self._backup), ("about", lambda: build_about(app))):
+        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("layouts", self._layouts), ("voice", self._voice), ("accounts", self._accounts), ("backup", self._backup), ("about", lambda: build_about(app))):
             scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             content = build()
             content.set_border_width(18)
@@ -504,6 +509,108 @@ class SettingsWindow(Gtk.Window):
         button.get_style_context().add_class("main")
         handlers = [self.connect("key-press-event", pressed), self.connect("key-release-event", released)]
         self._recording = finish
+
+    # ---- voice -----------------------------------------------------------
+
+    def _voice(self):
+        page = box(16)
+        if not voice.available():
+            page.pack_start(card(label(_("voice"), "heading"), label(_("voice_no_recorder"), "soft", wrap=True)), False, False, 0)
+            return page
+        rows = box(6)
+        mine = voice.among([*self.keyboard.words.languages(self.keyboard.layout), language()], voice.LANGUAGES)
+        order = list(dict.fromkeys(voice.installed() + mine)) + sorted((code for code in voice.LANGUAGES if code not in mine), key=voice_name)
+        for code in dict.fromkeys(order):
+            rows.pack_start(self._voice_row(code), False, False, 0)
+
+        def show_key(active):
+            self.config.change(voice_key=active)
+            self.keyboard.place()
+        page.pack_start(card(label(_("voice"), "heading"), label(_("voice_note"), "soft", wrap=True), self._switch(_("voice_key"), self.config["voice_key"], show_key), rows), False, False, 0)
+        return page
+
+    def _voice_row(self, code):
+        row, button, bar = box(10, True), Gtk.Button(), Gtk.ProgressBar(valign=Gtk.Align.CENTER)
+        row.pack_start(label(voice_name(code)), True, True, 0)
+        bar.set_no_show_all(True)
+        row.pack_start(bar, False, False, 0)
+        row.pack_end(button, False, False, 0)
+        cancel = [None]
+
+        def show():
+            button.set_label(_("remove") if code in voice.installed() else f'{_("download")} ({voice.megabytes(code)} MB)')
+
+        def done(worked):
+            cancel[0] = None
+            bar.hide()
+            show()
+            if not worked:
+                button.set_label(_("download_failed"))
+
+        def touched(_button):
+            if cancel[0]:
+                cancel[0]()
+                done(True)
+            elif code in voice.installed():
+                voice.remove(code)
+                show()
+            else:
+                bar.set_fraction(0)
+                bar.show()
+                button.set_label(_("cancel"))
+                cancel[0] = voice.download(code, bar.set_fraction, done)
+        button.connect("clicked", touched)
+        show()
+        return row
+
+    # ---- accounts --------------------------------------------------------
+
+    def _accounts(self):
+        page, rows, problem = box(16), box(6), label("", "soft", wrap=True)
+        fields = [Gtk.Entry(placeholder_text=_(text)) for text in ("account_name", "login", "password")]
+        fields[2].set_visibility(False)
+        fields[2].set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        save = Gtk.Button(label=_("account_save"), halign=Gtk.Align.START)
+        save.get_style_context().add_class("main")
+        keyring = self.keyboard.accounts
+
+        def refresh():
+            for child in rows.get_children():
+                rows.remove(child)
+            try:
+                found = keyring.list()
+                problem.set_text("")
+            except NoKeyring:
+                found = []
+                problem.set_text(_("account_no_keyring"))
+            for account in found:
+                row, button = box(10, True), Gtk.Button(label=_("remove"))
+                row.pack_start(label(account.name), False, False, 0)
+                row.pack_start(label(account.login, "soft"), True, True, 0)
+                button.connect("clicked", lambda _b, a=account: attempt(keyring.remove, a))
+                row.pack_end(button, False, False, 0)
+                rows.pack_start(row, False, False, 0)
+            rows.show_all()
+
+        def attempt(action, *arguments):
+            try:
+                action(*arguments)
+                refresh()
+                return True
+            except NoKeyring:
+                problem.set_text(_("account_no_keyring"))
+                return False
+
+        def keep(_button):
+            name, login, password = (field.get_text() for field in fields)
+            if name.strip() and password and attempt(keyring.add, name.strip(), login.strip(), password):
+                for field in fields:
+                    field.set_text("")
+        save.connect("clicked", keep)
+        refresh()
+        page.pack_start(card(label(_("accounts"), "heading"), label(_("account_note"), "soft", wrap=True), rows, problem), False, False, 0)
+        page.pack_start(card(label(_("account_add"), "heading"), *fields, save), False, False, 0)
+        return page
 
     # ---- backup ----------------------------------------------------------
 

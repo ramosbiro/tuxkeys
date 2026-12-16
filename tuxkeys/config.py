@@ -20,7 +20,7 @@ DEFAULTS = {
     "touchpad": "off", "pad_side": "right", "pad_speed": 14, "pad_fine": 35, "pad_scroll": 10, "pad_double": 260, "pad_halves": True, "pad_natural": True, "pad_three": "drag",  # off, left or right; speeds in tenths, fine aim in % of it, time for the second touch in ms; three fingers: drag or swipe
     "pad_buttons": [["back", []], ["forward", []], ["lock", []], ["fine", []], ["keys", [["LEFTCTRL", "C"]]], ["keys", [["LEFTCTRL", "V"]]], ["keys", [["LEFTCTRL", "Z"]]], ["", []]],
     # behavior
-    "dictionaries": None, "my_words": [], "suggestions": True,  # None: the languages in use
+    "dictionaries": None, "my_words": [], "suggestions": True, "voice_key": True,  # None: the languages in use
     "auto_show": None,  # None: only when the computer has a touch screen
     "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "starts": 0, "donation_seen": False,
     "plasma_keyboard": None,  # what Plasma's own keyboard was set to before it was paused

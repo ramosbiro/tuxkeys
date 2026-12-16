@@ -18,9 +18,10 @@ try:
 except (ValueError, ImportError):
     GtkLayerShell = None
 
-from . import accents, clipboard, emoji, geometry, store, theme, xkb  # noqa: E402
+from . import accents, clipboard, emoji, geometry, store, theme, voice, xkb  # noqa: E402
+from .accounts import Accounts, NoKeyring  # noqa: E402
 from .geometry import Key  # noqa: E402
-from .i18n import _  # noqa: E402
+from .i18n import _, language  # noqa: E402
 from .keycodes import KEYS  # noqa: E402
 from .words import Suggester, belongs  # noqa: E402
 from .pad import Pad  # noqa: E402
@@ -33,13 +34,15 @@ LEAST_KEY, THUMB_PANE = 33, .37    # narrowest useful key in pixels; share of th
 LONG_PRESS = 400                  # ms, less than any key repeat delay
 SLIDE = .18                       # seconds for the emoji to leave the bar
 FORGET = 25                       # seconds after which a half-typed word is forgotten
+PACE = 7                          # ms between the keys of a text written by the keyboard itself
 TAP = 130                         # ms: after this a touched space bar is held, not tapped
 EMOJI_ROW, SHORT_ROW = .86, .74   # height of these rows compared with a letter row
 SYMBOLS = "←↑↓→❖⌫⇧☰↵␣⇤⇥⇇⇉"
 TOOLS = (("full", "full"), ("float", "float"), ("split", "split"), ("one_hand", "hand"),
          ("resize", "resize"), ("edit", "edit"), ("undo", "undo"), ("game", "game"),
          ("touchpad", "pad"), ("pad_side", "pad_side"), ("clipboard", "clipboard"),
-         ("on_top", "pin"), ("ghost", "ghost"), ("fit", "fit"), ("themes", "theme"), ("settings", "settings"), ("about", "heart"))
+         ("voice", "mic"), ("accounts", "key"), ("on_top", "pin"), ("ghost", "ghost"), ("fit", "fit"), ("themes", "theme"), ("settings", "settings"), ("about", "heart"))
+COLUMNS = -(-len(TOOLS) // 3)
 EDIT = ((("HOME", "⇤"), ("UP", "↑"), ("END", "⇥"), ("@edit:all", "select_all"), ("@edit:copy", "copy")),
         (("LEFT", "←"), ("@edit:select", "select"), ("RIGHT", "→"), ("@edit:cut", "cut"), ("@edit:paste", "paste")),
         (("@edit:word_left", "⇇"), ("DOWN", "↓"), ("@edit:word_right", "⇉"), ("@edit:undo", "undo"), ("BACKSPACE", "⌫")))
@@ -65,11 +68,14 @@ class KeyboardWindow(Gtk.Window):
         self.panel, self.tab = None, 1   # None, "emoji", "clipboard", "tools" or "edit"; the emoji category
         self.selecting, self.resizing, self.space, self.symbols, self.level = False, None, None, False, geometry.WHOLE
         self._seen = self._ink = 1
+        self._banner_text, self._strokes = None, []
         self.ghosting = None    # [pointer, where it started, the value then, has it moved]
         self.strip, self.grid, self.cards = Scroller(vertical=False), Scroller(vertical=True), Cards()
         self.stickers = Stickers()
         self.pad, self.padded, self._spinning = Pad(app.mouse, app.touchpad, board.device, config, app.later), False, 0
         self.words, self.typed, self._typed_at, self._after_word = Suggester(config), "", 0, False
+        self.listener, self.heard, self._sentence, self._said = voice.Listener(self._heard, self._listened), "", True, False
+        self.accounts, self.logins = Accounts(), []
         self._dead, self.slots, self.offers, self._hidden_emoji, self._slide_from = "", (0, 0, 1, 1), [], 0 if config["emoji_open"] else 1, None
         self.unit, self._pad, self._image, self._awaited = 40, 0, (None, None), None
         self._origin, self._size, self._raw = (0, 0), (1, 1), (0, 0)  # of the keyboard inside the window; where the finger is on the screen
@@ -311,6 +317,8 @@ class KeyboardWindow(Gtk.Window):
             # in the keyboard, the smile shows and hides the emoji; the arrow next to it opens them all
             buttons = [("clipboard", "keyboard" if self.panel == "clipboard" else "clipboard"), ("emoji", "keyboard" if self.panel == "emoji" else "emoji") if self.panel else ("smile", "emoji"),
                        ("tools", "keyboard" if self.panel in ("tools", "edit") else "tools")]
+            if not self.panel and voice.available() and config["voice_key"]:
+                buttons.insert(0, ("voice", "mic"))
             if config["game"] and not self.panel:  # no emoji in the middle of a game: what it needs is to be out of the way
                 buttons = [("ghost", "ghost")] * (not config["fit"]) + [("on_top", "pin"), ("fit", "fit"), buttons[-1]]
             left = inner - button * len(buttons)
@@ -321,23 +329,26 @@ class KeyboardWindow(Gtk.Window):
             elif self.panel == "clipboard":
                 self.keys.append((pad, y, left * .3, line, Key("@clear", 0, "func", _("clear"))))
             elif self.panel:
-                self.keys.append((pad, y, left, line, Key("", 0, "title", _("tools" if self.panel == "tools" else "edit"))))
+                self.keys.append((pad, y, left, line, Key("", 0, "title", _(self.panel))))
             else:
                 room = pane if self.split else left
                 self.strip.place(pad, y, room, line, max(line * 1.05, 40))
                 self.slots = (pad, y, room, line)
             for index, (name, icon) in enumerate(buttons):
-                self.keys.append((pad + left + index * button, y, button, line, Key("@" + name if name in ("smile", "ghost", "on_top", "fit") else "@panel:" + name, 0, "action", icon)))
+                self.keys.append((pad + left + index * button, y, button, line, Key("@" + name if name in ("smile", "ghost", "on_top", "fit", "voice") else "@panel:" + name, 0, "action", icon)))
             y += line
         if self.panel:
             self._let_through(None)
         if self.panel in ("tools", "edit"):
-            table = [[Key("@tool:" + name, 0, "tile", (icon, _(name))) for name, icon in TOOLS[row * 6:row * 6 + 6]] for row in range(3)] if self.panel == "tools" else \
+            table = [[Key("@tool:" + name, 0, "tile", (icon, _(name))) for name, icon in TOOLS[row * COLUMNS:row * COLUMNS + COLUMNS]] for row in range(3)] if self.panel == "tools" else \
                 [[Key(name, 0, "func", _(text) if name.startswith("@") and len(text) > 1 else text) for name, text in row] for row in EDIT]
             h = (height - pad - y) / 3
             for row, line in enumerate(table):
                 w = inner / len(line)
                 self.keys += [(pad + column * w, y + row * h, w, h, key) for column, key in enumerate(line)]
+            return
+        if self.panel == "accounts":
+            self._place_accounts(pad, y, inner, height - pad - y)
             return
         if self.panel:
             side, rest = inner * 130 / 1600, height - pad - y
@@ -363,6 +374,19 @@ class KeyboardWindow(Gtk.Window):
                 self._place_row(row, start + (typing - sum(key.weight for key in row) * scale) / 2, y, line, scale)
             y += line
         self._let_through(pane + pad if self.split and not config["fit"] else None)
+
+    def _place_accounts(self, x, y, width, height):
+        """One row for each account: its name, then what to type. The last key adds another."""
+        shown = self.logins[:7]
+        line = height / max(4, len(shown) + 1)
+        for index, account in enumerate(shown):
+            top = y + index * line
+            parts = (("", .40, (account.name, account.login)), ("login", .20, _("login")), ("password", .20, _("password")), ("both", .20, _("both")))
+            left = x
+            for what, share, text in parts:
+                self.keys.append((left, top, width * share, line, Key(f"@account:{index}:{what}" if what else "", 0, "func" if what else "account", text)))
+                left += width * share
+        self.keys.append((x, y + len(shown) * line, width, line, Key("@account:add", 0, "func", "＋ " + _("account_add"))))
 
     def _place_row(self, row, x, y, line, scale):
         for key in row:
@@ -404,6 +428,11 @@ class KeyboardWindow(Gtk.Window):
             self._show_tab(0 if len(emoji.first(self.config)) > 8 else 1)
         elif self.panel == "clipboard":
             self.cards.show(self.clipboard.items)
+        elif self.panel == "accounts":
+            try:
+                self.logins = self.accounts.list()
+            except NoKeyring:
+                self.logins = []
         elif not self.panel:
             self.refresh_emoji()
         self.selecting = False
@@ -512,7 +541,7 @@ class KeyboardWindow(Gtk.Window):
         return True
 
     def _scroller(self):
-        if not self.panel and (self._showing_words or not self.config["emoji_open"] or self.config["game"]):
+        if not self.panel and (self.listener.active or self._showing_words or not self.config["emoji_open"] or self.config["game"]):
             return None
         if self.panel:
             return {"clipboard": self.cards, "emoji": self.stickers if self.tab == emoji.MINE else self.grid}.get(self.panel)
@@ -678,8 +707,11 @@ class KeyboardWindow(Gtk.Window):
                 self.show_grips()
             else:
                 self.resizing = []
-        elif name in ("edit", "clipboard"):
+        elif name in ("edit", "clipboard", "accounts"):
             self.toggle_panel(name)
+        elif name == "voice":
+            self.toggle_panel()
+            self.toggle_voice()
         elif name == "undo":
             self._edit(name)
         elif name == "game":
@@ -862,6 +894,10 @@ class KeyboardWindow(Gtk.Window):
                     self._use_sticker(scroller.items[index])
                 else:
                     self._insert(scroller.items[index])
+        elif action and action.startswith("@account:"):
+            self._use_account(*action.split(":")[1:])
+        elif action == "@voice":
+            self.toggle_voice()
         elif action == "@ghost":
             moved, self.ghosting = self.ghosting[3], None
             if moved:
@@ -949,6 +985,7 @@ class KeyboardWindow(Gtk.Window):
         self._forget_timer()
         self.board.cancel()
         self.pad.cancel()
+        self.listener.stop()
         self.app.arranger.restore()
         self.symbols, self.typed, self.offers = False, "", []
         if self.panel:
@@ -969,6 +1006,84 @@ class KeyboardWindow(Gtk.Window):
         self._hidden_emoji = before + (wanted - before) * (1 - (1 - passed) ** 3)
         self.area.queue_draw()
         return passed < 1
+
+    # ---- accounts --------------------------------------------------------
+
+    def _use_account(self, index, what=""):
+        if index == "add":
+            self.toggle_panel()
+            self.app.open_settings("accounts")
+            return
+        account = self.logins[int(index)]
+        try:
+            password = self.accounts.password(account) if what != "login" else ""
+        except NoKeyring:
+            return
+        self.toggle_panel()
+        typed = what == "password" or self._type(account.login)
+        if typed and what == "both":
+            self._send("TAB")
+        if what != "login" and not (typed and self._type(password)):
+            self._banner_text = _("account_layout")  # nothing secret is ever pasted: the clipboard has a history
+            self.app.later(5000, lambda: (setattr(self, "_banner_text", None), self.area.queue_draw()))
+        self.typed, self.offers = "", []
+
+    # ---- voice -----------------------------------------------------------
+
+    def voice_code(self):
+        """The language of the layout in use, then the one of the interface."""
+        return voice.choose([*self.words.languages(self.layout), language()])
+
+    def toggle_voice(self):
+        if self.listener.active:
+            self.listener.stop()
+        elif not self.voice_code():
+            self.app.open_settings("voice")
+        else:
+            self.typed, self.offers, self.heard, self._sentence, self._said = "", [], "", True, False
+            self.listener.start(self.voice_code())
+            GLib.timeout_add(80, self._pulse)
+        self.area.queue_draw()
+
+    def _pulse(self):
+        self.area.queue_draw()
+        return self.listener.active
+
+    def _heard(self, text, final):
+        """Words show in the bar while they may still change, and go to the text when they are settled."""
+        if final and text:
+            written, self._sentence = voice.write_down(text, self.listener.code, self._sentence)
+            if written:
+                self._write((" " if self._said and written[0] not in ".,;:!?\n" else "") + written)
+                self._said = not written.endswith("\n")
+        self.heard = "" if final else text
+        self.area.queue_draw()
+
+    def _listened(self, worked):
+        self.heard = ""
+        if not worked:
+            self._banner_text = _("voice_failed")
+            self.app.later(5000, lambda: (setattr(self, "_banner_text", None), self.area.queue_draw()))
+        self.area.queue_draw()
+
+    def _draw_voice(self, cr, colors):
+        left, top, width, height = self.slots
+        radius = height * (.10 + .16 * self.listener.level)
+        cr.arc(left + height * .5, top + height / 2, radius, 0, 2 * math.pi)
+        cr.set_source_rgb(*colors["accent"])
+        cr.fill()
+        text = self.heard or _("voice_listening")
+        while len(text) > 12 and self._measure_text(cr, text, self.unit * .34) > width - height * 1.4:
+            text = "…" + text.lstrip("…").split(" ", 1)[-1] if " " in text else text[2:]
+        self._text(cr, text, left + height + (width - height * 1.3) / 2, top + height / 2, self.unit * .34, colors["text" if self.heard else "soft"], width - height * 1.3)
+
+    def _measure_text(self, cr, text, size):
+        layout = PangoCairo.create_layout(cr)
+        font = Pango.FontDescription(self.config["font"])
+        font.set_absolute_size(size * self.config["letter_size"] / 100 * Pango.SCALE)
+        layout.set_font_description(font)
+        layout.set_text(text, -1)
+        return layout.get_pixel_extents()[1].width
 
     # ---- words -----------------------------------------------------------
 
@@ -1024,20 +1139,39 @@ class KeyboardWindow(Gtk.Window):
 
     def _write(self, text):
         """With keys when the layout has them, which no application can tell from typing; else pasted."""
+        for index, line in enumerate(text.split("\n")):
+            if index:
+                self._send("ENTER")
+            if line and not self._type(line):
+                self.clipboard.insert(line)
+
+    def _type(self, text):
+        """With keys alone. Returns False, with nothing typed, if the layout lacks a character."""
         keys = xkb.typeable(*self.layout)
         strokes = []
         for character in unicodedata.normalize("NFC", text):
             stroke = keys.get(character)
             if not stroke:
-                self.clipboard.insert(text)
-                return
+                return False
             strokes += stroke
         caps = self._caps()
         names = {value: name for name, value in KEYS.items()}
         for code, shift in strokes:
             if caps and names[code] in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
                 shift = not shift
-            self.board.chord(*["LEFTSHIFT"] * shift, names[code])
+            self._send(*["LEFTSHIFT"] * shift, names[code])
+        return True
+
+    def _send(self, *names):
+        """One after the other at the pace of a very fast typist: programs lose keys that come all at once."""
+        self._strokes.append(names)
+        if len(self._strokes) == 1:
+            GLib.timeout_add(PACE, self._send_next)
+
+    def _send_next(self):
+        self.board.chord(*self._strokes[0])
+        del self._strokes[0]
+        return bool(self._strokes)
 
     def _slot_at(self, x, y):
         """Which suggestion is there, if the bar is showing words."""
@@ -1198,7 +1332,7 @@ class KeyboardWindow(Gtk.Window):
                 self._text(cr, _("clipboard_empty"), scroller.x + scroller.width / 2, scroller.y + scroller.height / 2, self.unit * .36, colors["soft"], scroller.width * .9)
         elif scroller is self.stickers:
             scroller.paint(cr, pressed, colors, self.unit * config["corners"] / 100)
-        elif scroller is self.strip or not self.panel and self._hidden_emoji < 1 and not self.offers and config["emoji_row"] and not config["game"]:
+        elif scroller is self.strip or not self.panel and self._hidden_emoji < 1 and not self.offers and config["emoji_row"] and not config["game"] and not self.listener.active:
             cr.save()
             cr.rectangle(*self.slots)
             cr.clip()
@@ -1207,7 +1341,9 @@ class KeyboardWindow(Gtk.Window):
             cr.restore()
         elif scroller:
             scroller.draw(cr, pressed, (*colors["accent"], .35), scale)
-        if self._showing_words:
+        if self.listener.active and not self.panel and config["emoji_row"]:
+            self._draw_voice(cr, colors)
+        elif self._showing_words:
             chosen = next((int(a[6:]) for a in self.actions.values() if a.startswith("@word:")), None)
             self._draw_words(cr, colors, chosen)
         if touched and config["enlarge"] and not self.panel:
@@ -1217,7 +1353,9 @@ class KeyboardWindow(Gtk.Window):
         if self.resizing is not None:
             self._resize_hint(cr, width, height, colors)
         if not self.board.device.ready:
-            self._banner(cr, width, height, colors)
+            self._banner(cr, width, height, colors, _("no_access"), _("no_access_fix"))
+        elif self._banner_text:
+            self._banner(cr, width, height, colors, self._banner_text)
 
     def _draw_key(self, cr, hit, colors, marks, wanted, modifiers, scale):
         config = self.config
@@ -1226,10 +1364,10 @@ class KeyboardWindow(Gtk.Window):
         x, y, w, h = x + gap, y + gap, w - 2 * gap, h - 2 * gap
         pressed = self.board.is_pressed(key.name) or key.name in self.actions.values()
         on = self.board.canonical(key.name) in wanted or key.name == "CAPSLOCK" and modifiers[2] or key.name == f"@tab:{self.tab}" or \
-            key.name == "@edit:select" and self.selecting or key.name == "@smile" and config["emoji_open"] or key.name == "@tool:game" and config["game"] or key.name in ("@tool:on_top", "@on_top") and config["on_top"] or key.name in ("@tool:fit", "@fit") and config["fit"] or key.name == "@tool:touchpad" and config["touchpad"] != "off" or key.name == {"full": "@tool:full", "top": "@tool:full", "float": "@tool:float", "split": "@tool:split"}.get(config["place"], "@tool:one_hand")
+            key.name == "@edit:select" and self.selecting or key.name == "@smile" and config["emoji_open"] or key.name == "@tool:game" and config["game"] or key.name in ("@tool:on_top", "@on_top") and config["on_top"] or key.name in ("@tool:fit", "@fit") and config["fit"] or key.name in ("@tool:voice", "@voice") and self.listener.active or key.name == "@tool:touchpad" and config["touchpad"] != "off" or key.name == {"full": "@tool:full", "top": "@tool:full", "float": "@tool:float", "split": "@tool:split"}.get(config["place"], "@tool:one_hand")
         fill, alpha = colors["key" if key.kind == "char" else "special"], config["key_opacity"] / 100 * self._seen
         radius, edge = self.unit * config["corners"] / 100, config["border"]
-        if key.kind not in ("tab", "title") or on or pressed:
+        if key.kind not in ("tab", "title", "account") or on or pressed:
             if config["raised"]:
                 depth = max(2, self.unit * .07)
                 theme.rounded(cr, x, y + depth, w, h - depth, radius)
@@ -1260,6 +1398,9 @@ class KeyboardWindow(Gtk.Window):
             draw_emoji(cr, key.legend, x + w / 2, y + h / 2, min(h * .52, w * .6), scale)
         elif key.kind == "title":
             self._text(cr, key.legend, x + w / 2, y + h / 2, self.unit * .34, colors["text"], w * .9)
+        elif key.kind == "account":
+            self._text(cr, key.legend[0], x + w / 2, y + h * .34, self.unit * .30, colors["text"], w * .9)
+            self._text(cr, key.legend[1], x + w / 2, y + h * .72, self.unit * .22, colors["soft"], w * .9)
         elif key.kind == "tile":
             self._icon(cr, key.legend[0], x + w / 2, y + h * .36, self.unit * .38, colors["accent" if on else "text"])
             self._text(cr, key.legend[1], x + w / 2, y + h * .76, self.unit * .27, colors["text"], w * .9)
@@ -1467,6 +1608,21 @@ class KeyboardWindow(Gtk.Window):
                     cr.line_to(side * r * .45, r * .1)
                 cr.move_to(-r * .8, -r * .25)
                 cr.line_to(r * .8, -r * .25)
+        elif name == "mic":
+            cr.arc(0, -r * .55, r * .38, math.pi, 2 * math.pi)
+            cr.arc(0, 0, r * .38, 0, math.pi)
+            cr.close_path()
+            cr.stroke()
+            cr.arc(0, -r * .02, r * .75, 0, math.pi)
+            cr.move_to(0, r * .73)
+            cr.line_to(0, r)
+        elif name == "key":
+            cr.arc(-r * .5, 0, r * .45, 0, turn)
+            cr.move_to(-r * .05, 0)
+            cr.line_to(r, 0)
+            cr.line_to(r, r * .4)
+            cr.move_to(r * .55, 0)
+            cr.line_to(r * .55, r * .32)
         elif name == "pin":
             cr.move_to(-r * .45, -r)
             cr.line_to(r * .45, -r)
@@ -1659,9 +1815,9 @@ class KeyboardWindow(Gtk.Window):
         self._icon(cr, "resize", width / 2, height * .42, height * .2, colors["accent"])
         self._text(cr, _("resize_hint"), width / 2, height * .68, height * .06, colors["text"], width * .9)
 
-    def _banner(self, cr, width, height, colors):
+    def _banner(self, cr, width, height, colors, text, more=""):
         cr.set_source_rgba(*colors["background"], .88)
         cr.rectangle(0, height * .3, width, height * .34)
         cr.fill()
-        self._text(cr, _("no_access"), width / 2, height * .41, height * .05, colors["text"], width * .94)
-        self._text(cr, _("no_access_fix"), width / 2, height * .53, height * .04, colors["soft"], width * .94)
+        self._text(cr, text, width / 2, height * (.41 if more else .47), height * .05, colors["text"], width * .94)
+        self._text(cr, more, width / 2, height * .53, height * .04, colors["soft"], width * .94)
