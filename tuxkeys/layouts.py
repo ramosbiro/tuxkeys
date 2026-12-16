@@ -3,7 +3,6 @@
 Layouts are always ("br", "nodeadkeys")-like pairs. The desktop stays the only
 owner of this setting: we follow it, so a key always types what it shows.
 """
-import configparser
 import ctypes as C
 import json
 import os
@@ -16,9 +15,9 @@ from gi.repository import Gio, GLib
 from . import xkb
 
 
-def _run(*command):
+def _run(*command, patience=2):
     try:
-        return subprocess.run(command, capture_output=True, text=True, timeout=2, check=True).stdout
+        return subprocess.run(command, capture_output=True, text=True, timeout=patience, check=True).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 
@@ -50,6 +49,10 @@ class Source:
     def switch(self, index):
         """Ask the desktop for another layout."""
 
+    def watch(self, changed):
+        """Call `changed` whenever the layouts do. False: the caller has to poll."""
+        return False
+
     def change(self, pairs):
         """Ask the desktop to use these layouts, at most four: XKB has no room for more."""
 
@@ -71,21 +74,23 @@ class Plasma(Source):
         return self._bus.call_sync(*self._where, method, parameters, None, Gio.DBusCallFlags.NO_AUTO_START, 1000).unpack()
 
     def read(self):
-        config = configparser.ConfigParser(strict=False, interpolation=None)
-        config.read(os.path.join(GLib.get_user_config_dir(), "kxkbrc"))
-        section = config["Layout"] if config.has_section("Layout") else {}
-        found = _pairs(section.get("LayoutList", section.get("layoutlist")), section.get("VariantList", section.get("variantlist")))
-        if not found or section.get("Use", "true") == "false":
-            found = [(entry[0], "") for entry in self._call("getLayoutsList")[0]] or Source.read(self)[0]
-        return found, self._call("getLayout")[0]
+        # KWin's own list, not the file: a change takes a moment to apply
+        names = [(entry[0], xkb.find_by_name(entry[2])) for entry in self._call("getLayoutsList")[0]]
+        return [pair or (short, "") for short, pair in names] or Source.read(self)[0], self._call("getLayout")[0]
+
+    def watch(self, changed):
+        self._bus.signal_subscribe(None, self._where[2], None, self._where[1], None, Gio.DBusSignalFlags.NONE, lambda *_a: changed())
+        return True
 
     def switch(self, index):
         self._call("setLayout", GLib.Variant("(u)", (index,)))
 
     def change(self, pairs):
         layouts, variants = _joined(pairs)
-        for key, value in (("LayoutList", layouts), ("VariantList", variants), ("DisplayNames", "," * (len(pairs) - 1)), ("Use", "true")):
-            _run(shutil.which("kwriteconfig6") or "kwriteconfig5", "--file", "kxkbrc", "--group", "Layout", "--key", key, "--", value)
+        for key, value in (("Use", "true"), ("DisplayNames", "," * (len(pairs) - 1)), ("VariantList", variants), ("LayoutList", layouts)):
+            writer = ["kwriteconfig6"] + ["--notify"] * key.endswith("tList") if shutil.which("kwriteconfig6") else ["kwriteconfig5"]
+            _run(*writer, "--file", "kxkbrc", "--group", "Layout", "--key", key, "--", value, patience=15)  # slow on a cold start
+        # --notify reaches Plasma 6.8 and later, this signal the earlier ones
         self._bus.emit_signal(None, "/Layouts", "org.kde.keyboard", "reloadConfig", None)
 
 
@@ -108,6 +113,10 @@ class Gnome(Source):
         if not sources:
             return Source.read(self)
         return self._sources(), sources.index(recent[0]) if recent and recent[0] in sources else 0
+
+    def watch(self, changed):
+        self._settings.connect("changed", lambda *_a: changed())
+        return True
 
     def switch(self, index):
         sources = self._settings.get_value("sources").unpack()
