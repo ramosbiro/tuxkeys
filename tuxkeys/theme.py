@@ -1,6 +1,6 @@
-"""Colors. A theme is seven hex values; the user may replace any of them."""
+"""Colors. A theme is eight hex values; the user may replace any of them, and give games a color of their own."""
 
-PARTS = ("background", "background2", "key", "special", "text", "soft", "accent", "line")
+PARTS = ("background", "background2", "key", "special", "text", "soft", "accent", "line", "game")
 
 
 def _theme(*colors):
@@ -31,6 +31,7 @@ def colors(config):
     """The chosen theme with the user's own colors on top, as hex."""
     chosen = dict(THEMES.get(config["theme"], THEMES["black"]))
     chosen.update({part: value for part, value in config["colors"].items() if part in PARTS})
+    chosen.setdefault("game", chosen["accent"])
     return chosen
 
 

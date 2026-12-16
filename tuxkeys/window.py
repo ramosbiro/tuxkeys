@@ -1084,6 +1084,8 @@ class KeyboardWindow(Gtk.Window):
     def _draw(self, _widget, cr):
         config = self.config
         colors = {part: theme.rgb(value) for part, value in theme.colors(config).items()}
+        if config["game"]:
+            colors["accent"] = colors["game"]
         (width, height), scale = self._extent(), self.area.get_scale_factor()
         cr.set_operator(cairo.OPERATOR_CLEAR)
         cr.paint()

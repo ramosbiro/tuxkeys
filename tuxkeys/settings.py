@@ -261,7 +261,7 @@ class SettingsWindow(Gtk.Window):
         page.pack_start(card(label(_("themes"), "heading"), gallery), False, False, 0)
 
         self._dots, dots = {}, Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8, homogeneous=True)
-        for part, text in (("background", "background"), ("background2", "gradient"), ("key", "keys"), ("special", "special"), ("text", "letters"), ("soft", "symbols"), ("accent", "accent"), ("line", "border")):
+        for part, text in (("background", "background"), ("background2", "gradient"), ("key", "keys"), ("special", "special"), ("text", "letters"), ("soft", "symbols"), ("accent", "accent"), ("line", "border"), ("game", "game")):
             dot = Gtk.DrawingArea(width_request=44, height_request=34, halign=Gtk.Align.CENTER)
             dot.connect("draw", self._draw_dot, part)
             column, button = box(4), Gtk.Button()
