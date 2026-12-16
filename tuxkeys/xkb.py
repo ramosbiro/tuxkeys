@@ -154,3 +154,23 @@ def find_by_name(name):
 def key_for(character, layout, variant=""):
     """The evdev code that types a Latin letter; shortcuts such as Ctrl+Z move with the layout."""
     return next((code for code, levels in (labels(layout, variant) or {}).items() if levels[0].text == character), None)
+
+
+@functools.lru_cache(maxsize=8)
+def typeable(layout, variant=""):
+    """Character -> the (key code, shift) strokes that type it, accents through dead keys included."""
+    direct, dead = {" ": ((57, False),)}, {}
+    for code, levels in (labels(layout, variant) or {}).items():
+        for shift, label in enumerate(levels[:2]):
+            target = dead if label.dead else direct
+            if len(label.text) == 1:
+                target.setdefault(label.text, ((code, bool(shift)),))
+    marks = {"\u0301": "´", "\u0300": "`", "\u0302": "^", "\u0303": "~", "\u0308": "¨", "\u030c": "ˇ", "\u0327": "¸", "\u030a": "˚"}
+    composed = {}
+    for mark, sign in marks.items():
+        if sign in dead:
+            for letter, stroke in direct.items():
+                whole = unicodedata.normalize("NFC", letter + mark)
+                if len(whole) == 1 and whole not in direct:
+                    composed[whole] = dead[sign] + stroke
+    return {**composed, **direct}

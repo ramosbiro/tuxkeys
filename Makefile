@@ -17,6 +17,8 @@ install:
 	install -d $(APP)/i18n
 	install -m644 tuxkeys/*.py tuxkeys/emoji.json $(APP)/
 	install -m644 tuxkeys/i18n/*.py tuxkeys/i18n/*.json $(APP)/i18n/
+	install -d $(APP)/words
+	install -m644 tuxkeys/words/*.py tuxkeys/words/*.gz tuxkeys/words/README.md $(APP)/words/
 	install -d $(DESTDIR)$(PREFIX)/bin
 	sed 's|@datadir@|$(DATADIR)|' data/tuxkeys.in > $(DESTDIR)$(PREFIX)/bin/tuxkeys
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/tuxkeys

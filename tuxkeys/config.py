@@ -14,6 +14,7 @@ DEFAULTS = {
     "place": "full",  # full, top, split, float, left or right; heights in % of the screen, float_shape is the width in % of the height
     "height": 35, "float_height": 35, "float_shape": 245, "reserve_space": True, "position": None,
     # behavior
+    "dictionaries": None, "my_words": [], "suggestions": True,  # None: the languages in use
     "auto_show": None,  # None: only when the computer has a touch screen
     "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "starts": 0, "donation_seen": False,
     "plasma_keyboard": None,  # what Plasma's own keyboard was set to before it was paused

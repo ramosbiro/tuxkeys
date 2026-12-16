@@ -9,7 +9,7 @@ from .i18n import _
 
 # one key from each corner of the world
 CAPS = "ãЖعあñ한üहçΩש中ğกљøǝბåԱßيღőমłทאёவéЩカþతęفăĸ語ýЦאπ"
-FEATURES = (("ç", "f_layouts"), ("F1", "f_keys"), ("😀", "f_emoji"), ("⎘", "f_clipboard"), ("Ctrl", "f_shortcuts"), ("⇔", "f_tools"), ("Aa", "f_custom"), ("⟲", "f_backup"), ("⌁", "f_private"))
+FEATURES = (("ç", "f_layouts"), ("F1", "f_keys"), ("abc", "f_words"), ("😀", "f_emoji"), ("⎘", "f_clipboard"), ("Ctrl", "f_shortcuts"), ("⇔", "f_tools"), ("Aa", "f_custom"), ("⟲", "f_backup"), ("⌁", "f_private"))
 
 
 def _cap(cr, text, x, y, side, fill, ink, size=.42):
@@ -92,7 +92,7 @@ def build_about(app):
         picture = Gtk.DrawingArea(width_request=46, height_request=46, valign=Gtk.Align.START)
         picture.connect("draw", lambda _a, cr, s=sign: _cap(cr, s, 1, 1, 44, (*Hero.BLUE, 1), (*Hero.GOLD, 1), .30 if len(s) > 2 else .44))
         row, text = box(14, True), box(2)
-        text.pack_start(label(_(name), "heading", wrap=True), False, False, 0)
+        text.pack_start(label(_({"f_words": "suggestions"}.get(name, name)), "heading", wrap=True), False, False, 0)
         text.pack_start(label(_(name + "_d"), "soft", wrap=True), False, False, 0)
         row.pack_start(picture, False, False, 0)
         row.pack_start(text, True, True, 0)

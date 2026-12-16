@@ -5,7 +5,7 @@ import time
 import cairo
 from gi.repository import Gdk, Gtk, Pango
 
-from . import store, theme, xkb
+from . import store, theme, words, xkb
 from .about import build_about
 from .i18n import _
 
@@ -458,8 +458,28 @@ class SettingsWindow(Gtk.Window):
             everything.connect("row-activated", lambda _l, row: self._add_layout(row.pair))
             search.connect("search-changed", lambda _s: everything.invalidate_filter())
             page.pack_start(card(label(_("add_layout"), "heading"), search, everything), False, False, 0)
+        page.pack_start(self._dictionaries(), False, False, 0)
+        page.reorder_child(page.get_children()[-1], 1)
         self.refresh_layouts()
         return page
+
+    def _dictionaries(self):
+        """Which languages suggest words. Until the user touches this, those in use."""
+        suggester, keyboard, config = self.keyboard.words, self.keyboard, self.config
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5, column_spacing=4, row_spacing=4, homogeneous=True)
+        active = suggester.languages(keyboard.layout)
+
+        def changed(_button):
+            config.change(dictionaries=[button.code for button in buttons if button.get_active()])
+        buttons = []
+        for code in words.available():
+            button = Gtk.ToggleButton(label=words.NAMES.get(code, code), active=code in active)
+            button.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            button.code = code
+            button.connect("toggled", changed)
+            buttons.append(button)
+            grid.add(button)
+        return card(self._switch(_("suggestions"), config["suggestions"], lambda v: self._look(suggestions=v)), grid)
 
     def refresh_layouts(self):
         keyboard = self.keyboard
