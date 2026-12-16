@@ -25,7 +25,7 @@ def _use_x11_when_needed():
 
 def main():
     parser = argparse.ArgumentParser(prog="tuxkeys", description="A full on-screen keyboard for Linux.")
-    parser.add_argument("command", nargs="?", choices=("show", "hide", "toggle", "settings", "quit", "doctor"), default="show", help="what to do (default: show)")
+    parser.add_argument("command", nargs="?", choices=("show", "hide", "toggle", "settings", "gamepad", "quit", "doctor"), default="show", help="what to do (default: show)")
     parser.add_argument("--background", action="store_true", help="start hidden and wait")
     parser.add_argument("--layout", metavar="NAME", help="draw this layout, e.g. br or us:dvorak, instead of following the desktop")
     parser.add_argument("--version", action="version", version=f"TuxKeys {__version__}")

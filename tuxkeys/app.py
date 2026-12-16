@@ -19,7 +19,7 @@ from .i18n import _  # noqa: E402
 from .rival import PlasmaKeyboard  # noqa: E402
 from .update import Updater  # noqa: E402
 from .settings import SettingsWindow  # noqa: E402
-from .uinput import UInputError, VirtualKeyboard, VirtualMouse, VirtualTouchpad  # noqa: E402
+from .uinput import UInputError, VirtualGamepad, VirtualKeyboard, VirtualMouse, VirtualTouchpad  # noqa: E402
 from .window import KeyboardWindow  # noqa: E402
 
 STARTS_BEFORE_ASKING = 20
@@ -109,6 +109,25 @@ class Touchpad(Device):
             self._keyboard.touch(points)
 
 
+class GamepadDevice(Device):
+    """Made when the gamepad is first opened, and kept: games lose a controller that comes and goes."""
+
+    def __init__(self, shake):
+        self._shake = shake
+        super().__init__(connect=False)
+
+    def kind(self):
+        return VirtualGamepad(rumble=lambda strong, weak: GLib.idle_add(lambda: self._shake(strong, weak) and False))
+
+    def stick(self, name, x, y):
+        if self._keyboard:
+            self._keyboard.stick(name, x, y)
+
+    def hat(self, x, y):
+        if self._keyboard:
+            self._keyboard.hat(x, y)
+
+
 class App(Gtk.Application):
     WEBSITE = "https://ramosbiro.github.io/tuxkeys/"
     CODE = "https://github.com/ramosbiro/tuxkeys"
@@ -116,13 +135,15 @@ class App(Gtk.Application):
     def __init__(self, layout=None, unique=True):
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
         super().__init__(application_id=APP_ID, flags=flags if unique else flags | Gio.ApplicationFlags.NON_UNIQUE)
-        self.fixed_layout, self.window, self.device, self.mouse, self.touchpad, self.settings = layout, None, None, None, None, None
+        self.fixed_layout, self.window, self.device, self.mouse, self.touchpad, self.gamepad, self.settings = layout, None, None, None, None, None, None
+        self.joystick, self._playing = None, False  # the gamepad on the screen; it waits while its player types
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
         Gtk.Settings.get_default().set_property("gtk-theme-name", "Adwaita")  # built into GTK: the same base everywhere
         self.config, self.device, self.mouse = Config(), Device(), Mouse(connect=False)
         self.touchpad = Touchpad(self.mouse, connect=False)
+        self.gamepad = GamepadDevice(lambda strong, weak: self.joystick and self.joystick.shake(strong, weak))
         source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
         self.arranger = Arranger(self)
         self.window = KeyboardWindow(self, Board(self.device), source, self.config)
@@ -161,6 +182,8 @@ class App(Gtk.Application):
         elif command == "settings":
             self.show()
             self.open_settings()
+        elif command == "gamepad":
+            (self.close_joystick if self.joystick and self.joystick.get_visible() else self.open_joystick)()
         elif "--background" not in words:
             self.show()
         return 0
@@ -176,8 +199,39 @@ class App(Gtk.Application):
             self._count()
             self.window.fit()
 
+    # ---- the gamepad -------------------------------------------------------
+
+    def open_joystick(self):
+        from .joystick import JoystickWindow
+        if not self.joystick:
+            self.joystick = JoystickWindow(self, self.config)
+        self.device.connect()
+        self._playing = False
+        self.window.hide()
+        self.joystick.open_pad()
+
+    def close_joystick(self):
+        """Back to the keyboard, from where one can close everything."""
+        self._playing = False
+        if self.joystick:
+            self.joystick.close_pad()
+        self.show()
+
+    def keyboard_for_game(self):
+        """To type in the middle of a game. Hiding the keyboard brings the gamepad back."""
+        self.joystick.close_pad()
+        self.show()
+        self._playing = True
+
+    def keyboard_hidden(self):
+        if self._playing:
+            self.later(50, self.open_joystick)
+
     def do_shutdown(self):
         if self.device:
+            if self.joystick:
+                self.joystick.pad.cancel()
+            self.gamepad.close()
             self.window.clipboard.close()
             self.window.pad.cancel()
             self.arranger.restore()
@@ -213,7 +267,7 @@ class App(Gtk.Application):
             pass
 
     def _field_focused(self, editable):
-        if editable:
+        if editable and not (self.joystick and self.joystick.get_visible()):
             self.show()
 
     # ---- settings and links ------------------------------------------------

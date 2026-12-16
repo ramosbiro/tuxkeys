@@ -4,6 +4,7 @@ import os
 
 from gi.repository import GLib
 
+from . import gamepad
 from .pad import clean_buttons
 
 DEFAULTS = {
@@ -19,13 +20,18 @@ DEFAULTS = {
     # touchpad
     "touchpad": "off", "pad_side": "right", "pad_speed": 14, "pad_fine": 35, "pad_scroll": 10, "pad_double": 260, "pad_halves": True, "pad_natural": True, "pad_three": "drag",  # off, left or right; speeds in tenths, fine aim in % of it, time for the second touch in ms; three fingers: drag or swipe
     "pad_buttons": [["back", []], ["forward", []], ["lock", []], ["fine", []], ["keys", [["LEFTCTRL", "C"]]], ["keys", [["LEFTCTRL", "V"]]], ["keys", [["LEFTCTRL", "Z"]]], ["", []]],
+    # gamepad
+    "joy_place": "over", "joy_style": "xbox", "joy_layouts": {}, "joy_saved": {}, "joy_opacity": 60, "joy_fill": 25, "joy_colors": {}, "joy_faces": True, "joy_cross": "disc",  # layouts: what the user moved, by place; saved: by the name of a game
+    "joy_stick": "fixed", "joy_dead": 5, "joy_precision": 13, "joy_reach": 62, "joy_tap_click": True, "joy_diagonals": 80, "joy_slide": "move", "joy_mouse": 12, "joy_shake": True, "joy_snap": False,  # dead zone and travel in % of the stick, precision in tenths
     # behavior
     "dictionaries": None, "my_words": [], "suggestions": True, "voice_key": True,  # None: the languages in use
     "auto_show": None,  # None: only when the computer has a touch screen
     "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "updates": True, "update_checked": 0, "starts": 0, "donation_seen": False,
     "plasma_keyboard": None,  # what Plasma's own keyboard was set to before it was paused
 }
-LIMITS = {"opacity": (0, 100), "key_opacity": (10, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65), "float_height": (16, 65), "float_shape": (80, 400), "ghost": (10, 100), "pad_speed": (3, 40), "pad_fine": (10, 80), "pad_scroll": (3, 40), "pad_double": (150, 600)}
+LIMITS = {"opacity": (0, 100), "key_opacity": (10, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65), "float_height": (16, 65), "float_shape": (80, 400), "ghost": (10, 100), "pad_speed": (3, 40), "pad_fine": (10, 80), "pad_scroll": (3, 40), "pad_double": (150, 600),
+          "joy_opacity": (10, 100), "joy_fill": (0, 100), "joy_dead": (0, 40), "joy_precision": (10, 30), "joy_reach": (35, 100), "joy_diagonals": (0, 100), "joy_mouse": (3, 40)}
+CHOICES = {"joy_place": gamepad.PLACES, "joy_style": gamepad.STYLES, "joy_cross": ("disc", "arms"), "joy_stick": ("fixed", "floating"), "joy_slide": ("first", "move", "add")}
 LOOK = ("theme", "colors", "fill", "image", "opacity", "key_opacity", "corners", "spacing", "border", "raised", "font", "bold", "letter_size")
 
 
@@ -48,7 +54,13 @@ class Config(dict):
                     self[key] = value
         for key, (low, high) in LIMITS.items():
             self[key] = min(high, max(low, self[key]))
+        for key, options in CHOICES.items():
+            if self[key] not in options:
+                self[key] = options[0]
         self["pad_buttons"] = clean_buttons(self["pad_buttons"])
+        self["joy_layouts"] = {place: good for place, good in ((p, gamepad.clean(c)) for p, c in self["joy_layouts"].items() if p in gamepad.PLACES) if good}
+        self["joy_saved"] = {str(name)[:40]: {"place": one["place"], "controls": gamepad.clean(one["controls"])} for name, one in self["joy_saved"].items()
+                             if isinstance(one, dict) and one.get("place") in gamepad.PLACES and gamepad.clean(one.get("controls"))}
 
     def change(self, **values):
         self.update(values)

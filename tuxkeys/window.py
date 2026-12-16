@@ -40,7 +40,7 @@ EMOJI_ROW, SHORT_ROW = .86, .74   # height of these rows compared with a letter 
 SYMBOLS = "←↑↓→❖⌫⇧☰↵␣⇤⇥⇇⇉"
 TOOLS = (("full", "full"), ("float", "float"), ("split", "split"), ("one_hand", "hand"),
          ("resize", "resize"), ("edit", "edit"), ("undo", "undo"), ("game", "game"),
-         ("touchpad", "pad"), ("pad_side", "pad_side"), ("clipboard", "clipboard"),
+         ("joystick", "joystick"), ("touchpad", "pad"), ("pad_side", "pad_side"), ("clipboard", "clipboard"),
          ("voice", "mic"), ("accounts", "key"), ("on_top", "pin"), ("ghost", "ghost"), ("fit", "fit"), ("themes", "theme"), ("settings", "settings"), ("about", "heart"))
 COLUMNS = -(-len(TOOLS) // 3)
 EDIT = ((("HOME", "⇤"), ("UP", "↑"), ("END", "⇥"), ("@edit:all", "select_all"), ("@edit:copy", "copy")),
@@ -730,6 +730,9 @@ class KeyboardWindow(Gtk.Window):
             self.set_fit(not self.config["fit"])
         elif name == "ghost":
             self._open_quick("@tool:ghost")
+        elif name == "joystick":
+            self.toggle_panel()
+            self.app.open_joystick()
         elif name == "touchpad":
             self.toggle_panel()
             self.set_touchpad("off" if self.config["touchpad"] != "off" else self.config["pad_side"])
@@ -996,6 +999,7 @@ class KeyboardWindow(Gtk.Window):
         self.symbols, self.typed, self.offers = False, "", []
         if self.panel:
             self.toggle_panel()
+        self.app.keyboard_hidden()
 
     def toggle_emoji(self):
         """The emoji slide out to the right and leave the bar to the words; again, and they come back."""
@@ -1552,7 +1556,14 @@ class KeyboardWindow(Gtk.Window):
         cr.set_line_join(cairo.LINE_JOIN_ROUND)
         cr.translate(cx, cy)
         r = s * .62
-        if name == "layout":  # globe
+        if name == "joystick":
+            cr.arc(0, -r * .55, r * .42, 0, turn)
+            cr.move_to(0, -r * .13)
+            cr.line_to(0, r * .45)
+            cr.stroke()
+            theme.rounded(cr, -r, r * .45, 2 * r, r * .5, r * .2)
+            cr.stroke()
+        elif name == "layout":  # globe
             cr.arc(0, 0, r, 0, turn)
             cr.move_to(-r, 0)
             cr.line_to(r, 0)
