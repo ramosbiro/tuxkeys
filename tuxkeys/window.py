@@ -154,7 +154,12 @@ class KeyboardWindow(Gtk.Window):
 
     def fit(self):
         if self.config["fit"] and not self.floating:
-            self.app.later(250, lambda: self.get_visible() and self.config["fit"] and self.app.arranger.fit(self._size[1]))
+            self.app.later(250, lambda: self.get_visible() and self.config["fit"] and self.app.arranger.fit(*self._room()))
+
+    def _room(self):
+        """What is left of the screen for a game."""
+        screen, height = self._monitor(), self._size[1]
+        return 0, height if self.config["place"] == "top" else 0, screen.width, screen.height - height
 
     def set_ghost(self, value):
         self.config["ghost"] = round(min(100, max(10, value)))

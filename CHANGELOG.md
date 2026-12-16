@@ -2,7 +2,7 @@
 
 This project follows [semantic versioning](https://semver.org).
 
-## 0.2.0 (2026-12-16)
+## 0.2.1 (2026-12-16)
 
 - Touchpad beside the keys: clicks by halves, dragging, scrolling, pinching, gestures of three and four fingers, a wheel that keeps turning, fine aim, and eight buttons for keys or macros.
 - The keyboard can stay above full-screen games, with its own opacity, or the game can be placed above the keyboard.

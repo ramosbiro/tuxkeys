@@ -34,5 +34,5 @@
   </screenshots>
   <supports><control>touch</control><control>pointing</control></supports>
   <content_rating type="oars-1.1"/>
-  <releases><release version="0.2.0" date="2026-12-16"><description><p>Touchpad with gestures and macros, keyboard over full-screen games, offline voice typing, accounts from the keyring, and automatic updates.</p></description></release><release version="0.1.0" date="2026-12-16"><description><p>First public version.</p></description></release></releases>
+  <releases><release version="0.2.1" date="2026-12-16"><description><p>Touchpad with gestures and macros, keyboard over full-screen games, offline voice typing, accounts from the keyring, and automatic updates.</p></description></release><release version="0.1.0" date="2026-12-16"><description><p>First public version.</p></description></release></releases>
 </component>

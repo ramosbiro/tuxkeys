@@ -20,7 +20,7 @@ if (fit) {
         w.fullScreen = false;
         w.noBorder = true;
         var area = workspace.clientArea(KWin.FullScreenArea, w);
-        w.frameGeometry = { x: area.x, y: area.y, width: area.width, height: area.height - %d };
+        w.frameGeometry = { x: area.x + %d, y: area.y + %d, width: %d, height: %d };
         w.keepAbove = true;
         callDBus("%s", "%s", "org.gtk.Actions", "Activate", "fitted", [String(w.internalId)], {});
     }
@@ -42,15 +42,16 @@ class Arranger:
 
     @property
     def exact(self):
-        """KWin gives the game all the room above the keyboard, over the panel too. Others only respect reserved space."""
+        """KWin puts the game anywhere, over the panel too. Others only respect the space a panel reserves."""
         return "kde" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
 
-    def fit(self, height):
-        """Called once the keyboard has its place, so that the desktop knows how much room is left."""
+    def fit(self, x, y, width, height):
+        """The room for the game, from the corner of the screen. Called once the keyboard has its place,
+        so that the desktop knows how much is left."""
         if self.fitted:
             return
         if self.exact:
-            self._kwin(True, height=height)
+            self._kwin(True, room=(x, y, width, height))
         elif os.environ.get("SWAYSOCK") and shutil.which("swaymsg"):
             if self._sway_full():
                 self._run("swaymsg", "fullscreen", "disable")
@@ -59,7 +60,7 @@ class Arranger:
             self._run("hyprctl", "dispatch", "fullscreenstate", "0")
             self.fitted = ("hyprctl", "dispatch", "fullscreenstate", "2")
         else:
-            self._x11()
+            self._x11(x, y, width, height)
 
     def restore(self):
         fitted, self.fitted = self.fitted, None
@@ -68,7 +69,6 @@ class Arranger:
         elif isinstance(fitted, str):
             self._kwin(False, fitted)
         elif fitted:
-            fitted.unmaximize()
             fitted.fullscreen()
 
     @staticmethod
@@ -86,15 +86,24 @@ class Arranger:
         except ValueError:
             return False
 
-    def _x11(self):
+    def _x11(self, x, y, width, height):
         """X11, and the X11 programs of any other desktop, which is what most games are."""
         screen = Gdk.Screen.get_default()
         if hasattr(screen, "get_active_window") and "X11" in type(screen).__name__:
             window = screen.get_active_window()
             if window and self._covers(window):
+                screen = window.get_display().get_monitor_at_window(window).get_geometry()
+                x, y = x + screen.x, y + screen.y
                 window.unfullscreen()
-                window.maximize()
                 self.fitted = window
+
+                def place():
+                    if self.fitted is window:  # the title bar, if it has one, needs room too
+                        frame, (left, top) = window.get_frame_extents(), window.get_origin()[1:]
+                        pushed = frame.y - y if 0 < frame.y - y < 100 else 0  # by the bar at the top of the screen
+                        window.move_resize(x, y, width - 2 * (left - frame.x), height - pushed - (top - frame.y) - (left - frame.x))
+                for wait in (200, 600, 1000):  # some only obey after they have finished leaving full screen
+                    self.app.later(wait, place)
 
     @staticmethod
     def _covers(window):
@@ -102,11 +111,11 @@ class Arranger:
         frame, monitor = window.get_frame_extents(), window.get_display().get_monitor_at_window(window).get_geometry()
         return frame.width >= monitor.width and frame.height >= monitor.height
 
-    def _kwin(self, fit, identity="", height=0):
+    def _kwin(self, fit, identity="", room=(0, 0, 0, 0)):
         """A short script, run once. It tells which window it changed through an action of this program."""
         path = "/" + self.app.get_application_id().replace(".", "/")
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as file:
-            file.write(_KWIN % (json.dumps(fit), json.dumps(identity), height, self.app.get_application_id(), path))
+            file.write(_KWIN % (json.dumps(fit), json.dumps(identity), *room, self.app.get_application_id(), path))
         try:
             bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 
