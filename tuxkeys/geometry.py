@@ -1,4 +1,9 @@
-"""Physical keyboards: which keys exist and where. Every row is 1600 units wide."""
+"""Which keys exist and where.
+
+The whole PC keyboard has rows of 1600 units. Smaller windows get fewer keys
+instead of tiny ones: first without the function and navigation keys, then the
+letters alone, like a phone, with a second page for everything else.
+"""
 from collections import namedtuple
 
 from .keycodes import KEYS
@@ -85,3 +90,60 @@ def _rows(standard):
 
 def code(key):
     return KEYS.get(key.name)
+
+
+WHOLE, SMALL, PHONE = range(3)
+WIDTH = {WHOLE: 1600, SMALL: 1430, PHONE: 1000}   # units in the widest row
+TOP, MIDDLE, LOW = list("QWERTYUIOP") + ["LEFTBRACE", "RIGHTBRACE"], list("ASDFGHJKL") + ["SEMICOLON", "APOSTROPHE"], ["102ND"] + list("ZXCVBNM") + ["COMMA", "DOT", "SLASH", "RO"]
+
+
+def level_for(width, least, allowed=PHONE):
+    """The richest keyboard whose keys are at least this many pixels wide."""
+    return next((level for level in (WHOLE, SMALL, PHONE) if level >= allowed or width * 100 / WIDTH[level] >= least), allowed)
+
+
+def small_rows(standard):
+    """No function row, no navigation column."""
+    rows = [[key for key in row if key.name not in ("INSERT", "DELETE", "PAGEUP", "PAGEDOWN", "UP", "COMPOSE")] for row in _rows(standard)[1:]]
+    last = [key._replace(weight=90) if key.kind in ("mod", "action") else key for key in rows[-1] if key.name not in ("LEFT", "DOWN", "RIGHT", "@size")]
+    rows[-1] = last + [_func(name, sign, 80) for name, sign in (("LEFT", "←"), ("UP", "↑"), ("DOWN", "↓"), ("RIGHT", "→"))]
+    return [_stretch(row, 1430, "SPACE") for row in rows]
+
+
+def phone_rows(is_letter, symbols=False):
+    """Only what this language writes with; `is_letter` knows which keys are letters."""
+    if symbols:
+        rows = [_char(*"1234567890"), _char("GRAVE", "MINUS", "EQUAL", "LEFTBRACE", "RIGHTBRACE", "BACKSLASH", "SEMICOLON", "APOSTROPHE", "SLASH", "102ND"),
+                [_func("ESC", "Esc"), _func("TAB", "Tab"), _mod("LEFTCTRL", "Ctrl", 100), _mod("LEFTMETA", "❖", 100), _mod("LEFTALT", "Alt", 100), _mod("RIGHTALT", "AltGr", 100),
+                 _func("INSERT", "Ins"), _func("DELETE", "Del"), _func("HOME", "Home"), _func("END", "End")],
+                [_mod("LEFTSHIFT", "⇧", 150)] + [_func(name, sign) for name, sign in (("LEFT", "←"), ("UP", "↑"), ("DOWN", "↓"), ("RIGHT", "→"), ("PAGEUP", "PgUp"), ("PAGEDOWN", "PgDn"), ("CAPSLOCK", "Caps"))]
+                + [_func("BACKSPACE", "⌫", 150)]]
+    else:
+        letters = [[name for name in row if len(name) == 1 or is_letter(name)] for row in (TOP, MIDDLE, LOW)]
+        rows = [_char(*"1234567890"), _char(*letters[0]), _char(*letters[1]), [_mod("LEFTSHIFT", "⇧", 150)] + _char(*letters[2]) + [_func("BACKSPACE", "⌫", 150)]]
+    widest = max(sum(key.weight for key in row) for row in rows)
+    low = [name for name in ("COMMA", "DOT") if symbols or name not in letters[2]]
+    rows.append(_stretch([Key("@symbols", 140, "func", "ABC" if symbols else "?123"), Key("@layout", 100, "action", "layout")] + _char(*low[:1]) + [Key("SPACE", 0, "char", "")] + _char(*low[1:])
+                         + [Key("@size", 100, "action", "size"), _func("ENTER", "↵", 150)], widest, "SPACE"))
+    return rows
+
+
+def _stretch(row, width, name):
+    spare = width - sum(key.weight for key in row)
+    if name in [key.name for key in row]:
+        return [key._replace(weight=key.weight + spare) if key.name == name else key for key in row]
+    return [key._replace(weight=key.weight * width / (width - spare)) for key in row]
+
+
+def halves(row, widest):
+    """For two thumbs: (left, right), each key on its side, the space bar on both."""
+    left, right, x = [], [], (widest - sum(key.weight for key in row)) / 2
+    for key in row:
+        middle, end = widest / 2, x + key.weight
+        if x < middle < end and key.name == "SPACE":
+            left.append(key._replace(weight=middle - x))
+            right.append(key._replace(weight=end - middle))
+        else:
+            (left if x + key.weight / 2 <= middle else right).append(key)
+        x = end
+    return left, right
