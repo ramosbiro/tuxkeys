@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TuxKeys: a full on-screen keyboard for Linux</title>
+<meta name="description" content="A complete on-screen keyboard for Linux: 600 layouts, word suggestions, emoji, clipboard history, split and game modes. Free, offline, open source. Wayland and X11.">
+<link rel="canonical" href="https://ramosbiro.github.io/tuxkeys/">
+<meta property="og:title" content="TuxKeys: a full on-screen keyboard for Linux">
+<meta property="og:description" content="600 layouts, word suggestions, emoji, clipboard, split for two thumbs, game mode. Try it in the page.">
+<meta property="og:image" content="https://ramosbiro.github.io/tuxkeys/cover.jpg">
+<meta property="og:url" content="https://ramosbiro.github.io/tuxkeys/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#14275a">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fontes/routed-gothic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="#top"><img src="icon.svg" alt="" width="38" height="38">TuxKeys</a>
+  <nav>
+    <button class="lang" type="button">PT</button>
+    <a class="button quiet" href="https://github.com/ramosbiro/tuxkeys">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<section id="top">
+  <div class="pitch">
+    <h1 data-pt="O teclado inteiro, na tela do seu Linux">The whole keyboard, on your Linux screen</h1>
+    <div>
+      <p data-pt="Para monitor de toque, tablet, portátil de jogos e PC. Não é uma imagem: este aqui embaixo é o TuxKeys. Escolha um idioma e digite.">For touch monitors, tablets, gaming handhelds and PCs. This is not a picture: the one below is TuxKeys. Pick a language and type.</p>
+      <p class="actions"><a class="button" href="#install" data-pt="Instalar">Install</a><a class="button quiet" href="https://github.com/ramosbiro/tuxkeys/releases/latest" data-pt="Baixar">Download</a></p>
+    </div>
+  </div>
+
+  <div id="desk">
+    <div class="controls">
+      <label><span data-pt="Idioma">Layout</span><select id="layout"></select></label>
+      <div class="seg" role="group" aria-label="Shape" id="shape">
+        <button type="button" data-v="whole" aria-pressed="true" data-pt="Inteiro">Whole</button>
+        <button type="button" data-v="split" aria-pressed="false" data-pt="Dividido">Split</button>
+        <button type="button" data-v="phone" aria-pressed="false" data-pt="Compacto">Compact</button>
+      </div>
+      <button type="button" class="toggle" id="game" aria-pressed="false" data-pt="Modo jogo">Game mode</button>
+      <div class="themes" role="group" aria-label="Theme" id="themes"></div>
+    </div>
+    <div id="sheet" tabindex="0" role="textbox" aria-multiline="true" aria-label="Typing area"><span id="text"></span><i></i></div>
+    <div id="board" aria-label="TuxKeys"></div>
+  </div>
+</section>
+
+<section class="fits">
+  <h2 data-pt="Ele se ajeita às suas mãos">It fits your hands</h2>
+  <div class="trio">
+    <figure><img src="shots/float.webp" width="1280" height="800" loading="lazy" alt=""><figcaption><b data-pt="Flutuante">Floating</b><span data-pt="Arraste pela borda e redimensione pelos cantos. Encoste numa lateral da tela e ele se encaixa.">Drag it by the border, resize it by the corners. Push it against an edge and it docks.</span></figcaption></figure>
+    <figure><img src="shots/split.webp" width="1280" height="800" loading="lazy" alt=""><figcaption><b data-pt="Dividido">Split</b><span data-pt="Metade para cada polegar, com a janela livre no meio. Feito para quem segura o aparelho.">One half for each thumb, and the window free in between. Made for devices you hold.</span></figcaption></figure>
+    <figure><img src="shots/phone.webp" width="1280" height="800" loading="lazy" alt=""><figcaption><b data-pt="Compacto">Compact</b><span data-pt="Ao encolher, ele recolhe teclas em vez de deixá-las ilegíveis. Ao crescer, elas voltam.">As it shrinks, it puts keys away instead of making them tiny. As it grows, they come back.</span></figcaption></figure>
+  </div>
+</section>
+
+<section class="more">
+  <div class="pair">
+    <div class="stack"><img src="shots/emoji.webp" width="1280" height="800" loading="lazy" alt=""><img src="shots/words.webp" width="1280" height="800" loading="lazy" alt=""></div>
+    <div>
+      <h2 data-pt="Todos os emojis, e as suas figurinhas">Every emoji, and your own stickers</h2>
+      <p data-pt="Os 3.963 do Unicode 18, com tons de pele e favoritos. Guarde imagens e GIFs seus e cole em qualquer conversa.">All 3,963 of Unicode 18, with skin tones and favorites. Keep your own pictures and GIFs and paste them into any chat.</p>
+      <h3 data-pt="Palavras enquanto você digita">Words as you type</h3>
+      <p data-pt="Sugestões em mais de 40 idiomas, que devolvem o acento e consertam a letra trocada. Os dicionários já vêm dentro.">Suggestions in more than 40 languages that bring the accents back and mend a swapped letter. The dictionaries are built in.</p>
+    </div>
+  </div>
+  <div class="pair flip">
+    <img src="shots/clipboard.webp" width="1280" height="800" loading="lazy" alt="">
+    <div>
+      <h2 data-pt="Tudo o que você copiou, guardado">Everything you copied, kept</h2>
+      <p data-pt="Textos e imagens em cartões: toque para colar, segure para fixar. Só neste computador, e senhas marcadas como sigilosas nunca entram.">Texts and pictures as cards: touch to paste, hold to pin. Only on this computer, and passwords marked as secret never get in.</p>
+      <h3 data-pt="Um arquivo traz tudo de volta">One file brings it all back</h3>
+      <p data-pt="Cores, ajustes, favoritos, cópias e figurinhas num backup só. Reinstalou? Restaure e continue.">Colors, settings, favorites, copies and stickers in one backup. Reinstalled? Restore it and carry on.</p>
+    </div>
+  </div>
+</section>
+
+<section class="play">
+  <div>
+    <h2 data-pt="Feito para jogar também">Made to play, too</h2>
+    <p data-pt="W A S D acesas, teclas que ficam presas enquanto o dedo estiver nelas e troca de direção sem levantar o dedo. No dividido, o jogo aparece atrás das teclas, mesmo em tela cheia.">W A S D lit up, keys that stay down while your finger does, and a change of direction without lifting it. Split in two, the game shows behind the keys, even in full screen.</p>
+    <p class="measure"><b data-pt="0,27 ms">0.27 ms</b><span data-pt="do toque à tecla, mediana de 800 toques simulados. Nenhum se perdeu.">from touch to key, median of 800 simulated touches. None was lost.</span></p>
+  </div>
+  <img src="shots/game.webp" width="1280" height="800" loading="lazy" alt="">
+</section>
+
+<section class="install" id="install">
+  <h2 data-pt="Instale no seu sistema">Install it on your system</h2>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="cmd"><pre><code id="cmd"></code></pre><button type="button" class="button" id="copy" data-pt="Copiar">Copy</button></div>
+  <p id="note"></p>
+  <p class="small" data-pt="Testado em Debian 12 e 13, Ubuntu 22.04 e 24.04, Fedora 43 e 45, openSUSE Tumbleweed e Arch; em uso real no KDE Plasma 6.8, no GNOME e no Sway.">Tested on Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora 43 and 45, openSUSE Tumbleweed and Arch; in real use on KDE Plasma 6.8, GNOME and Sway.</p>
+</section>
+
+<section class="made">
+  <h2 data-pt="Com o que é feito">What it is made with</h2>
+  <dl>
+    <div><dt>Python 3</dt><dd data-pt="todo o programa, sem etapa de compilação">the whole program, with no build step</dd></div>
+    <div><dt>GTK 3, Cairo, Pango</dt><dd data-pt="janela, desenho das teclas e das letras">the window, and drawing keys and letters</dd></div>
+    <div><dt>Wayland layer-shell, X11</dt><dd data-pt="para ficar acima das janelas sem roubar o foco">to stay above windows without taking the focus</dd></div>
+    <div><dt>libxkbcommon, XKB</dt><dd data-pt="os cerca de 600 layouts, os mesmos do seu sistema">the 600 or so layouts, the same your system uses</dd></div>
+    <div><dt>uinput</dt><dd data-pt="um teclado virtual no kernel: funciona em qualquer programa">a virtual keyboard in the kernel: it works in any program</dd></div>
+    <div><dt>D-Bus, AT-SPI</dt><dd data-pt="conversa com o ambiente e percebe campos de texto">talks to the desktop and notices text fields</dd></div>
+  </dl>
+  <p data-pt="Sem internet, sem rastreio e sem conta. O código está todo no GitHub, com licença GPL 3.0.">No internet, no tracking, no account. All the code is on GitHub under the GPL 3.0.</p>
+</section>
+
+<section class="give" id="donate">
+  <h2 data-pt="Ajude o TuxKeys a crescer">Help TuxKeys grow</h2>
+  <p data-pt="Ele é gratuito e continuará sendo. As doações serão abertas em breve. Hoje, uma estrela no GitHub, um relato de que funcionou no seu aparelho ou a correção de uma tradução já ajudam muito.">It is free and will stay free. Donations open soon. Today, a star on GitHub, a word that it works on your device or a corrected translation already help a lot.</p>
+  <p class="actions"><a class="button" href="https://github.com/ramosbiro/tuxkeys" data-pt="Dar uma estrela">Give it a star</a><a class="button quiet" href="https://github.com/ramosbiro/tuxkeys/issues/new/choose" data-pt="Contar que funcionou">Tell us it works</a></p>
+</section>
+</main>
+
+<footer>
+  <p><b>TuxKeys</b> <span data-pt="faz parte da mesma família que o">belongs to the same family as</span> <a href="https://ramosbiro.github.io/tuxvolt/">TuxVolt</a>, <span data-pt="que controla o hardware.">which controls the hardware.</span></p>
+  <p data-pt="Feito por Leandro Ramos. Sem vínculo com ambientes, distribuições ou fabricantes.">Made by Leandro Ramos. Not affiliated with any desktop, distribution or manufacturer.</p>
+</footer>
+<script src="keyboard.js"></script>
+</body>
+</html>

@@ -75,7 +75,6 @@ class KeyboardWindow(Gtk.Window):
         if self.layered:
             GtkLayerShell.init_for_window(self)
             GtkLayerShell.set_namespace(self, "tuxkeys")
-            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)  # above full-screen games and videos
             GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.NONE)
         else:
             self.set_type_hint(Gdk.WindowTypeHint.DOCK)
@@ -131,8 +130,7 @@ class KeyboardWindow(Gtk.Window):
         self.config.change(game=active)
         self.board.cancel()
         self.board.direct = active
-        self._measure()
-        self.area.queue_draw()
+        self.place()
 
     def restyle(self):
         """After any change of look. Cheap enough to follow a slider."""
@@ -168,6 +166,8 @@ class KeyboardWindow(Gtk.Window):
         self._size = width, height
         if self.layered:
             edge, overlay = GtkLayerShell.Edge, floating
+            # OVERLAY is above full-screen windows, but there a docked keyboard would push the panel over itself
+            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY if floating or config["game"] else GtkLayerShell.Layer.TOP)
             # Floating, the window covers the screen and the keyboard moves inside it: compositors
             # disagree about touch coordinates in a window that moves under the finger.
             self._origin = (self.position[0], screen.height - height - self.position[1]) if overlay else (0, 0)
