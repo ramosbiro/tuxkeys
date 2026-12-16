@@ -1251,30 +1251,26 @@ class KeyboardWindow(Gtk.Window):
         self._draw_wheel(cr, colors)
 
     def _draw_wheel(self, cr, colors):
-        """Seen from above: the ridges crowd together where the wheel curves away."""
-        x, y, w, h = self._pad_part(cr, self.pad.wheel_box, colors, False)
-        inset, ridges, middle = w * .20, 15, y + h / 2
-        left, wide, tall = x + inset, w - 2 * inset, h - 2 * inset
+        """As small as the one of a mouse, and quiet until it turns. The ridges crowd together where it curves away."""
+        x, y, w, h = self.pad.wheel_box
+        wide, tall, ridges = min(13, w * .42), min(h * .34, 92), 9
+        left, top, turning = x + (w - wide) / 2, y + (h - tall) / 2, self.pad.turning
         cr.save()
-        theme.rounded(cr, left, y + inset, wide, tall, wide / 2)
+        theme.rounded(cr, left, top, wide, tall, wide / 2)
         cr.clip()
-        shade = cairo.LinearGradient(0, y + inset, 0, y + inset + tall)
-        for stop, light in ((0, .10), (.5, .34), (1, .10)):
+        shade = cairo.LinearGradient(0, top, 0, top + tall)
+        for stop, light in ((0, .06), (.5, .24), (1, .06)):
             shade.add_color_stop_rgba(stop, *colors["text"], light)
         cr.set_source(shade)
         cr.paint()
-        cr.set_line_cap(cairo.LINE_CAP_ROUND)
         turn = self.pad.wheel.angle % 1
         for ridge in range(-ridges // 2, ridges // 2 + 2):
             angle = (ridge - turn) / ridges * math.pi
             if abs(angle) < math.pi / 2:
                 depth = math.cos(angle)
-                cr.set_line_width(max(.6, 3.2 * depth))
-                cr.set_source_rgba(*colors["accent"], .25 + .75 * depth)
-                at = middle + math.sin(angle) * tall / 2
-                cr.move_to(left + wide * .22, at)
-                cr.line_to(left + wide * .78, at)
-                cr.stroke()
+                cr.set_source_rgba(*colors["accent" if turning else "soft"], .15 + .65 * depth)
+                cr.rectangle(left + wide * .2, top + tall / 2 + math.sin(angle) * tall / 2, wide * .6, max(.6, 1.6 * depth))
+                cr.fill()
         cr.restore()
         cr.new_path()
 

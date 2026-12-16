@@ -94,7 +94,7 @@ class Pad:
     def place(self, x, y, width, height, mirrored=False, gap=3):
         self.box = (x, y, width, height)
         column = max(34, min(74, width * .155))
-        turn = max(34, min(60, width * .125))
+        turn = max(30, min(38, width * .08))     # the wheel is drawn smaller than this: fingers are not
         middle = width - 2 * column - turn - 2 * gap
         left = x + column + gap + (turn + gap if mirrored else 0)
         self.surface = (left, y, middle - gap, height)
@@ -123,6 +123,10 @@ class Pad:
     @property
     def actions(self):
         return self.config["pad_buttons"]
+
+    @property
+    def turning(self):
+        return self.wheel.speed != 0 or any(f["kind"] == "wheel" for f in self._fingers.values())
 
     def pressed(self, index):
         return index in self._held.values() or self.actions[index][0] == "lock" and self.locked
