@@ -14,7 +14,7 @@ def _use_x11_when_needed():
         import gi
         gi.require_version("Gdk", "3.0")
         gi.require_version("Gtk", "3.0")
-        from gi.repository import Gtk  # noqa: F401  opens the display
+        from gi.repository import Gtk  # noqa: F401  (opens the display)
         from .window import layer_shell_available
         if layer_shell_available():
             return

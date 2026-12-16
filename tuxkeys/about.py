@@ -9,7 +9,7 @@ from .i18n import _
 
 # one key from each corner of the world
 CAPS = "ãЖعあñ한üहçΩש中ğกљøǝბåԱßيღőমłทאёவéЩカþతęفăĸ語ýЦאπ"
-FEATURES = (("ç", "f_layouts"), ("F1", "f_keys"), ("😀", "f_emoji"), ("Ctrl", "f_shortcuts"), ("Aa", "f_custom"), ("⌁", "f_private"))
+FEATURES = (("ç", "f_layouts"), ("F1", "f_keys"), ("😀", "f_emoji"), ("⎘", "f_clipboard"), ("Ctrl", "f_shortcuts"), ("⇔", "f_tools"), ("Aa", "f_custom"), ("⟲", "f_backup"), ("⌁", "f_private"))
 
 
 def _cap(cr, text, x, y, side, fill, ink, size=.42):

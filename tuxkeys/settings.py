@@ -1,10 +1,11 @@
 """The settings window. It opens above the keyboard, which changes while you choose."""
 import colorsys
+import time
 
 import cairo
-from gi.repository import Gdk, Gtk, Pango, PangoCairo
+from gi.repository import Gdk, Gtk, Pango
 
-from . import theme, xkb
+from . import store, theme, xkb
 from .about import build_about
 from .i18n import _
 
@@ -169,12 +170,12 @@ class SettingsWindow(Gtk.Window):
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self._style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
         self._restyle()
         screen = self.keyboard._monitor()
-        self.set_default_size(min(900, screen.width - 20), min(640, max(340, screen.height - self.keyboard.get_allocated_height() - 60)))
+        self.set_default_size(min(900, screen.width - 20), min(640, max(340, screen.height - self.keyboard.get_allocated_height() - 110)))
         self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self._side = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
         self._side.get_style_context().add_class("side")
         self._names = []
-        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("layouts", self._layouts), ("about", lambda: build_about(app))):
+        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("layouts", self._layouts), ("backup", self._backup), ("about", lambda: build_about(app))):
             scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             content = build()
             content.set_border_width(18)
@@ -321,13 +322,7 @@ class SettingsWindow(Gtk.Window):
         self._file.set_visible(self.config["fill"] == "image")
 
     def _choose_image(self):
-        dialog = Gtk.FileChooserNative.new(_("image"), self, Gtk.FileChooserAction.OPEN, None, None)
-        pictures = Gtk.FileFilter()
-        pictures.add_pixbuf_formats()
-        dialog.set_filter(pictures)
-        if dialog.run() == Gtk.ResponseType.ACCEPT:
-            self._look(image=dialog.get_filename() or "")
-        dialog.destroy()
+        self.app.choose_file(_("image"), lambda path: self._look(image=path), pictures=True)
 
     def _edit(self, part):
         self._part = part
@@ -380,8 +375,8 @@ class SettingsWindow(Gtk.Window):
 
     def _keys(self):
         page, config = box(16), self.config
-        placing = [label(_("size"), "heading"), self._choice([(True, _("full")), (False, _("compact"))], config["full_width"], lambda v: self._place(full_width=v)),
-                   self._slider("height", 20, 65, self._place)]
+        placing = [label(_("size"), "heading"), self._choice([("full", _("full")), ("top", _("top")), ("float", _("float")), ("split", _("split")), ("left", _("left")), ("right", _("right"))], config["place"], lambda v: self._place(place=v)),
+                   line(_("size"), self._slider("height", 20, 65, self._place)), line(f'{_("size")}: {_("float")}', self._slider("float_height", 16, 65, self._place))]
         if self.keyboard.layered:
             placing.append(self._switch(_("reserve"), config["reserve_space"], lambda v: self._place(reserve_space=v)))
         page.pack_start(card(*placing), False, False, 0)
@@ -390,11 +385,53 @@ class SettingsWindow(Gtk.Window):
                              self._switch(_("function_row"), config["function_row"], lambda v: self._place(function_row=v)),
                              self._switch(_("show_shift"), config["show_shift"], lambda v: self._look(show_shift=v)),
                              self._switch(_("show_altgr"), config["show_altgr"], lambda v: self._look(show_altgr=v)),
-                             self._switch(_("enlarge"), config["enlarge"], lambda v: self._look(enlarge=v))), False, False, 0)
+                             self._switch(_("enlarge"), config["enlarge"], lambda v: self._look(enlarge=v)),
+                             self._switch(_("hold_accents"), config["hold_accents"], lambda v: config.change(hold_accents=v)),
+                             self._switch(_("swipe_space"), config["swipe_space"], lambda v: config.change(swipe_space=v))), False, False, 0)
         page.pack_start(card(self._switch(_("auto_show"), self.app.auto_show, self.app.set_auto_show)), False, False, 0)
+        def remember(active):
+            config.change(clipboard_history=active)
+            self.keyboard.clipboard.follow()
+            if not active:
+                self.keyboard.clipboard.clear()
+        page.pack_start(card(label(_("clipboard"), "heading"), self._switch(_("clipboard_history"), config["clipboard_history"], remember),
+                             label(_("clipboard_note"), "soft", wrap=True)), False, False, 0)
         leave = Gtk.Button(label=_("quit"), halign=Gtk.Align.START)
         leave.connect("clicked", lambda _b: self.app.quit())
         page.pack_start(leave, False, False, 0)
+        return page
+
+    # ---- backup ----------------------------------------------------------
+
+    def _backup(self):
+        page, result = box(16), label("", wrap=True)
+
+        def save(path):
+            try:
+                store.back_up(path if path.endswith(".tuxkeys") else path + ".tuxkeys", self.config)
+                result.set_text(_("backup_done"))
+            except OSError as error:
+                result.set_text(error.strerror)
+
+        def bring_back(path):
+            try:
+                store.restore(path, self.config)
+            except store.NotABackup:
+                result.set_text(_("backup_bad"))
+                return
+            self.keyboard.clipboard.load()
+            self.keyboard.refresh_emoji()
+            self.keyboard.place()
+            self.app.open_settings("backup", fresh=True)
+            self.app.settings.backup_result.set_text(_("restore_done"))
+        buttons, keep, back = box(10, True), Gtk.Button(label=_("backup_save")), Gtk.Button(label=_("backup_restore"))
+        keep.get_style_context().add_class("main")
+        keep.connect("clicked", lambda _b: self.app.choose_file(_("backup_save"), save, save_as=time.strftime("%Y-%m-%d.tuxkeys")))
+        back.connect("clicked", lambda _b: self.app.choose_file(_("backup_restore"), bring_back))
+        buttons.pack_start(keep, False, False, 0)
+        buttons.pack_start(back, False, False, 0)
+        self.backup_result = result
+        page.pack_start(card(label(_("backup"), "heading"), label(_("backup_note"), "soft", wrap=True), buttons, result), False, False, 0)
         return page
 
     # ---- layouts ---------------------------------------------------------
@@ -437,7 +474,7 @@ class SettingsWindow(Gtk.Window):
             row.pack_start(use, True, True, 0)
             if keyboard.source.can_change and len(keyboard.layouts) > 1:
                 remove = Gtk.Button(label=_("remove"))
-                remove.connect("clicked", lambda _b, p=pair: self._change_layouts([other for other in keyboard.layouts if other != p]))
+                remove.connect("clicked", lambda _b, p=pair: self._remove_layout(p))
                 row.pack_end(remove, False, False, 0)
             self._used.pack_start(row, False, False, 0)
         self._used.show_all()
@@ -446,10 +483,9 @@ class SettingsWindow(Gtk.Window):
         used = list(self.keyboard.layouts)
         if pair in used:
             self.keyboard.switch_layout(used.index(pair))
-            return
-        used = used[:MOST_LAYOUTS - 1] + [pair]
-        self._change_layouts(used, use=len(used) - 1)
+        else:
+            self.keyboard.use_layouts(used[:MOST_LAYOUTS - 1] + [pair], pair)
 
-    def _change_layouts(self, pairs, use=0):
-        self.keyboard.source.change(pairs)
-        self.app.later(350, lambda: (self.keyboard.switch_layout(use), self.keyboard.refresh_layout()))
+    def _remove_layout(self, pair):
+        left = [other for other in self.keyboard.layouts if other != pair]
+        self.keyboard.use_layouts(left, self.keyboard.layout if pair != self.keyboard.layout else left[0])
