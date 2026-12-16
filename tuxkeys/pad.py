@@ -23,7 +23,7 @@ from .keycodes import KEYS
 BUTTONS = 8
 MOUSE = ("left", "right", "middle", "back", "forward")
 ACTIONS = ("", *MOUSE, "double", "lock", "fine", "keys")
-TAP_TIME, TAP_AGAIN, TAP_SLOP = .20, .26, 9    # seconds, seconds, pixels
+TAP_TIME, TAP_SLOP = .20, 9                      # seconds, pixels
 LANDING = .055                                  # seconds for the other fingers to arrive before deciding what they do
 CLICK = 28                                      # ms a click lasts: some games miss anything shorter
 CLICK_BAR = .30                                 # share of the surface that clicks at once, for holding and dragging
@@ -93,7 +93,7 @@ class Pad:
         self._fingers = {}                  # pointer -> state
         self._held = {}                     # pointer -> index of a button
         self._tapped = None                 # (when, mouse button) of the last tap
-        self._rest = [0.0, 0.0]             # movement smaller than one unit
+        self._rest, self._roll_rest = [0.0, 0.0], 0.0   # movement smaller than one unit
         self._scroll_rest, self._glide, self._trace = [0.0, 0.0], [0.0, 0.0], []
         self._gesture = None                # what several fingers are doing: None, "wait", "scroll", "drag" or "desktop"
         self._most, self._began, self._landed = 0, 0, 0     # fingers of this gesture, when it started, when the last one came
@@ -104,7 +104,7 @@ class Pad:
         self.box = (x, y, width, height)
         column = max(34, min(74, width * .155))
         self.surface = (x + column + gap, y, width - 2 * (column + gap), height)
-        turn = max(36, min(56, self.surface[2] * .18))      # the wheel is drawn smaller than this: fingers are not
+        turn = max(48, min(84, self.surface[2] * .26))      # the wheel is drawn smaller than this: fingers are not
         self.wheel_box = (x + (width - turn) / 2, self.bar, turn, y + height - self.bar)
         tall = height / 4
         self.boxes = [(x + (width - column if index > 3 else 0), y + index % 4 * tall, column, tall) for index in range(BUTTONS)]
@@ -162,7 +162,7 @@ class Pad:
             if y >= self.bar:
                 finger["button"] = self.side_of(x)
                 self.mouse.press(finger["button"])
-            elif self._tapped and now - self._tapped[0] < TAP_AGAIN:  # tap, then hold: drags; tap twice: double click
+            elif self._tapped and now - self._tapped[0] < self.config["pad_double"] / 1000:  # tap, then hold: drags; tap twice: double click
                 finger["button"] = self._tapped[1]
                 self.mouse.press(finger["button"])
             elif others and not self.config["game"]:
@@ -337,14 +337,18 @@ class Pad:
             self.mouse.move(*whole)
 
     def _roll(self, units):
-        if units:
-            self.mouse.wheel(units)
+        """The ridges follow the finger; how much the page moves is up to the settings."""
+        self._roll_rest += units * self.config["pad_scroll"] / 10
+        whole = int(self._roll_rest)
+        if whole:
+            self._roll_rest -= whole
+            self.mouse.wheel(whole)
 
     def _scroll(self, dx, dy):
         """Two fingers: the page follows them, unless the settings say otherwise."""
         sign = 1 if self.config["pad_natural"] else -1
         for axis, moved in enumerate((-dx * sign, dy * sign)):
-            self._scroll_rest[axis] += moved * NOTCH_UNITS / FINGERS_PER_NOTCH
+            self._scroll_rest[axis] += moved * NOTCH_UNITS / FINGERS_PER_NOTCH * self.config["pad_scroll"] / 10
         whole = [int(v) for v in self._scroll_rest]
         self._scroll_rest = [v - w for v, w in zip(self._scroll_rest, whole)]
         if whole[1]:

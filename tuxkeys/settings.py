@@ -381,7 +381,7 @@ class SettingsWindow(Gtk.Window):
                    line(_("size"), self._slider("height", 20, 65, self._place)), line(f'{_("size")}: {_("float")}', self._slider("float_height", 16, 65, self._place))]
         if self.keyboard.layered:
             placing.append(self._switch(_("reserve"), config["reserve_space"], lambda v: self._place(reserve_space=v)))
-        placing += [self._switch(_("on_top"), config["on_top"], self.keyboard.set_on_top), line(_("ghost"), self._slider("ghost", 10, 100, self._look)), label(_("on_top_note"), "soft", wrap=True)]
+        placing += [self._switch(_("fit"), config["fit"], self.keyboard.set_fit), self._switch(_("on_top"), config["on_top"], self.keyboard.set_on_top), line(_("ghost"), self._slider("ghost", 10, 100, self._look)), label(_("on_top_note"), "soft", wrap=True)]
         page.pack_start(card(*placing), False, False, 0)
         page.pack_start(card(label(_("keys"), "heading"),
                              self._switch(_("emoji_row"), config["emoji_row"], lambda v: self._place(emoji_row=v)),
@@ -417,6 +417,7 @@ class SettingsWindow(Gtk.Window):
         remember = lambda **values: config.change(**values)  # noqa: E731
         page.pack_start(card(label(_("touchpad"), "heading"), self._choice([("off", _("off")), ("left", _("left")), ("right", _("right"))], config["touchpad"], choose),
                              line(_("pad_speed"), self._slider("pad_speed", 3, 40, remember)), line(_("pad_fine"), self._slider("pad_fine", 10, 80, remember)),
+                             line(_("pad_scroll"), self._slider("pad_scroll", 3, 40, remember)), line(_("pad_double"), self._slider("pad_double", 150, 600, remember, 10)),
                              self._switch(_("pad_halves"), config["pad_halves"], lambda v: config.change(pad_halves=v)),
                              self._switch(_("pad_natural"), config["pad_natural"], lambda v: config.change(pad_natural=v)),
                              line(_("pad_three"), self._choice([("drag", _("pad_drag")), ("swipe", _("pad_swipe"))], config["pad_three"], lambda v: config.change(pad_three=v))),

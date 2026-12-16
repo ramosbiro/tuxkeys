@@ -19,7 +19,7 @@ class Recorder:
 class PadTest(unittest.TestCase):
     def setUp(self):
         self.mouse, self.touchpad, self.keys, self.waiting = Recorder(), Recorder(), Recorder(), []
-        self.config = {"pad_speed": 10, "pad_fine": 50, "pad_halves": True, "pad_natural": True, "pad_three": "drag", "game": True,
+        self.config = {"pad_speed": 10, "pad_fine": 50, "pad_halves": True, "pad_natural": True, "pad_three": "drag", "pad_scroll": 10, "pad_double": 260, "game": True,
                        "pad_buttons": clean_buttons([["back", []], ["fine", []], ["lock", []], ["double", []], ["keys", [["LEFTCTRL", "C"]]], ["keys", [["A"], ["B"]]]])}
         self.pad = Pad(self.mouse, self.touchpad, self.keys, self.config, lambda ms, act: self.waiting.append(act))
         self.pad.place(0, 0, 600, 300)
@@ -182,6 +182,10 @@ class PadTest(unittest.TestCase):
             seconds += 1 / 60
         self.assertTrue(.5 < seconds < 4, seconds)
         self.assertGreater(sum(m[1] for m in self.mouse.take()), 120 * 5)
+        self.config["pad_scroll"] = 5
+        self.pad.wheel.grab(290, 8)
+        self.pad._roll(self.pad.wheel.drag(290 - NOTCH * 4, 8.1))
+        self.assertEqual(sum(m[1] for m in self.mouse.take()), 240)  # half the speed
         self.pad.down(x + 5, 290, "a", 9)
         self.pad.up("a", 9.05)
         self.assertEqual(self.mouse.take(), [("press", "middle")])

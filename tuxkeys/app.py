@@ -9,6 +9,7 @@ gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import APP_ID, __version__, layouts  # noqa: E402
+from .arrange import Arranger  # noqa: E402
 from .board import Board  # noqa: E402
 from .config import Config  # noqa: E402
 from .focus import FocusWatcher  # noqa: E402
@@ -101,6 +102,7 @@ class App(Gtk.Application):
         Gtk.Settings.get_default().set_property("gtk-theme-name", "Adwaita")  # built into GTK: the same base everywhere
         self.config, self.device, self.mouse, self.touchpad = Config(), Device(), Mouse(connect=False), Touchpad(connect=False)
         source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
+        self.arranger = Arranger(self)
         self.window = KeyboardWindow(self, Board(self.device), source, self.config)
         self.watcher = FocusWatcher(self._field_focused)
         self.rival = PlasmaKeyboard(self.config)
@@ -110,6 +112,9 @@ class App(Gtk.Application):
             self.rival.pause()
         if not source.watch(self.window.refresh_layout):
             GLib.timeout_add(700, self.window.refresh_layout)
+        fitted = Gio.SimpleAction.new("fitted", GLib.VariantType.new("s"))
+        fitted.connect("activate", lambda _a, value: setattr(self.arranger, "fitted", value.unpack()))
+        self.add_action(fitted)
         for name in ("donate", "donate-later"):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda a, _p: (self.withdraw_notification("donate"), a.get_name() == "donate" and self.donate()))
@@ -142,11 +147,13 @@ class App(Gtk.Application):
             self.window.show_all()
             self.window.refresh_layout()
             self._count()
+            self.window.fit()
 
     def do_shutdown(self):
         if self.device:
             self.window.clipboard.close()
             self.window.pad.cancel()
+            self.arranger.restore()
             self.rival.resume()
             self.mouse.close()
             self.touchpad.close()
