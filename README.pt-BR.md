@@ -19,7 +19,7 @@ A maioria dos teclados na tela imita o celular: letras e pouco mais. O TuxKeys �
 - **Jogos em tela cheia.** O teclado fica por cima, com a transparência que você quiser, ou o jogo sobe e o teclado ocupa a parte de baixo.
 - **Ditado por voz, sem internet**, em 31 idiomas. Baixe a voz uma vez; daí em diante, o que você fala nunca sai do computador.
 - **Contas.** Logins e senhas digitados com um toque, guardados no cofre do seu sistema, nunca copiados, mostrados ou postos no backup.
-- **Do seu jeito.** Doze temas, todas as cores, degradê ou foto, formatos e fontes. Um arquivo de backup traz tudo de volta.
+- **Do seu jeito.** Doze temas prontos e quantos seus você quiser, com todas as cores, degradê ou foto, formatos e fontes. Um arquivo de backup traz tudo de volta.
 - **O formato certo.** ANSI, ISO, ABNT2 brasileiro, JIS japonês e KS coreano, com interface em 81 idiomas.
 
 ## Instalar
@@ -41,13 +41,13 @@ Abra o **TuxKeys** pelo menu. O mesmo ícone esconde. Para um atalho ou botão d
 
 ![O joystick por cima de um jogo](docs/shots/gamepad.webp)
 
-Abra o **TuxKeys Joystick** pelo menu, ou pelas ferramentas do teclado, antes do jogo. O botãozinho com dois controles deslizantes abre o menu dele.
+Abra o **TuxKeys Joystick** pelo menu, ou pelas ferramentas do teclado, antes do jogo. O botãozinho com dois controles deslizantes, embaixo, abre o menu dele: opacidade, tamanho de todos os botões, disposições.
 
 - **Editar controle** deixa todos os botões amarelos. Toque num deles e ele fica verde: arraste para onde quiser, puxe o canto ou use dois dedos para mudar o tamanho. Dá para duplicar, remover e adicionar botões, analógicos e direcionais.
 - **Alterar função** dá ao botão qualquer comando do joystick, do mouse ou do teclado, vários apertados juntos ou um depois do outro, como macro. Ele pode valer enquanto você segura, ligar e desligar, ou repetir.
 - Um analógico também pode mover o mouse ou apertar W A S D ou as setas, para jogos que não aceitam controle.
 - O toque que não cai num botão vai para o jogo.
-- Salve um layout para cada jogo; tudo entra no backup.
+- **Disposições** com nome, uma para cada jogo ou pessoa: um toque troca de uma para outra. Tudo entra no backup.
 
 Bom saber: num portátil que já tem controles, os jogos podem tratar este como jogador 2. O modo jogo da Steam (gamescope) mostra outros programas por cima, mas até a versão 3.17.1 não entrega os toques a eles; ali o joystick precisa de uma versão mais nova, e no modo desktop não há esse limite. As letras de PlayStation e Nintendo são só desenho: o jogo continua vendo um controle de Xbox.
 

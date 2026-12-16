@@ -7,14 +7,14 @@ from tuxkeys.keycodes import KEYS
 
 from test_pad import Recorder
 
-CONFIG = {"joy_place": "over", "joy_style": "xbox", "joy_layouts": {}, "joy_stick": "fixed", "joy_tap_click": True, "joy_reach": 60, "joy_dead": 5, "joy_precision": 10,
+CONFIG = {"joy_size": 100, "joy_active": "", "joy_saved": {}, "joy_place": "over", "joy_style": "xbox", "joy_layouts": {}, "joy_stick": "fixed", "joy_tap_click": True, "joy_reach": 60, "joy_dead": 5, "joy_precision": 10,
           "joy_diagonals": 80, "joy_slide": "move", "joy_mouse": 12}
 
 
 class GamepadTest(unittest.TestCase):
     def setUp(self):
         self.pad, self.mouse, self.keys, self.waiting, self.opened = Recorder(), Recorder(), Recorder(), [], []
-        self.config = {**CONFIG, "joy_layouts": {}}
+        self.config = {**CONFIG, "joy_layouts": {}, "joy_saved": {}}
         self.joy = Gamepad(self.pad, self.mouse, self.keys, self.config, lambda ms, act: self.waiting.append(act), self.opened.append)
         self.joy.place(1280, 800)
 
@@ -27,8 +27,8 @@ class GamepadTest(unittest.TestCase):
     def test_nothing_overlaps_and_all_fits(self):
         for place in gamepad.PLACES:
             for style in gamepad.STYLES:
-                for width, height in ((1280, 800), (1920, 1080), (2560, 1600), (3440, 1440)):
-                    self.config.update(joy_place=place, joy_style=style)
+                for width, height, size in ((1280, 800, 100), (1920, 1080, 100), (2560, 1600, 67), (1164, 727, 67), (1280, 800, 45), (3440, 1440, 80)):
+                    self.config.update(joy_place=place, joy_style=style, joy_size=size)
                     self.joy.place(width, height)
                     shapes = [(c["kind"] != "button" or c["shape"] == "round", b) for c, b in zip(self.joy.controls, self.joy.boxes)]
                     for i, (round_, (x, y, w, h)) in enumerate(shapes):
@@ -159,6 +159,51 @@ class GamepadTest(unittest.TestCase):
         self.joy.up(1, .1)
         self.assertEqual(self.opened, ["menu"])
 
+    def test_moved_controls_stay_where_they_were_left(self):
+        for place in gamepad.PLACES:
+            for size in (45, 67, 100):
+                self.config.update(joy_place=place, joy_size=size)
+                self.joy.edit()
+                self.joy.place(1280, 800)
+                index = self.find("A")
+                for spot in ((200, 100), (640, 400), (1100, 740), (90, 730)):
+                    self.joy.move(index, *spot)
+                    self.assertEqual([round(v) for v in self.joy.boxes[index][:2]], list(spot))
+
+    def test_layouts_with_a_name(self):
+        self.joy.edit()
+        self.joy.move(self.find("A"), 300, 200)
+        self.joy.save("Race")
+        self.joy.reset()
+        self.assertEqual((self.config["joy_active"], self.config["joy_size"]), ("", 0))
+        self.assertGreater(self.spot("A")[0], 900)
+        self.config["joy_place"] = "sides"
+        self.joy.use("Race")
+        self.assertEqual(([round(v) for v in self.spot("A")], self.config["joy_place"], self.config["joy_size"]), ([300, 200], "over", 100))
+        self.joy.move(self.find("A"), 400, 300)  # the saved one does not change by itself
+        self.assertNotEqual(self.config["joy_saved"]["Race"]["controls"], self.joy.controls)
+        self.joy.rename("Race", "Cars")
+        self.assertEqual((list(self.config["joy_saved"]), self.config["joy_active"]), (["Cars"], "Cars"))
+        self.joy.forget("Cars")
+        self.assertEqual((self.config["joy_saved"], self.config["joy_active"]), ({}, ""))
+
+    def test_size_in_centimeters(self):
+        self.config["joy_size"] = 0
+        for millimeters in (118, 150):  # a handheld and a tablet
+            self.joy.suit(millimeters)
+            self.joy.place(1280, 800)
+            self.assertAlmostEqual(self.joy.boxes[0][2] / 800 * millimeters, 27, delta=1)
+        self.joy.suit(0)
+        self.assertEqual(self.joy.scale, .7)
+
+    def test_system_buttons_are_at_the_bottom(self):
+        for place in ("over", "sides"):
+            self.config.update(joy_place=place, joy_size=67)
+            self.joy.place(1280, 800)
+            for index, control in enumerate(self.joy.controls):
+                if control["kind"] == "button" and control["does"][0][0] in ("pad:GUIDE", "pad:VIEW", "pad:MENU", "tux:menu"):
+                    self.assertGreater(self.joy.boxes[index][1], 740)
+
     def test_cancel_releases(self):
         self.joy.down(*self.spot("A"), 1, 0)
         self.joy.cancel()
@@ -168,7 +213,7 @@ class GamepadTest(unittest.TestCase):
         self.assertEqual(clean("x"), [])
         self.assertEqual(clean([{"kind": "stick", "does": "rocket", "side": 1, "x": 0, "y": 0, "size": 1}, 5, {"kind": "button"}]), [])
         good = clean([{"kind": "button", "does": [["pad:A", "rm -rf"], []], "side": 9, "x": "0.2", "y": 7, "size": 99, "mode": "?"}])
-        self.assertEqual(good[:1], [{"kind": "button", "does": [["pad:A"]], "side": 1, "x": .2, "y": 1., "size": .8, "shape": "round", "mode": "hold"}])
+        self.assertEqual(good[:1], [{"kind": "button", "does": [["pad:A"]], "side": 1, "x": .2, "y": 3., "size": .8, "shape": "round", "mode": "hold", "low": False}])
         for place in gamepad.PLACES:
             self.assertEqual(clean(preset(place, "xbox")), preset(place, "xbox"))
 

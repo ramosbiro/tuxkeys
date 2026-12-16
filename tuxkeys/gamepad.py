@@ -1,13 +1,15 @@
 """The gamepad on the screen: where its controls are and what the fingers do to them. No GTK here, so it can be tested alone.
 
 Places and sizes are in heights of the screen, measured from a side and from the bottom: each half stays under
-its thumb on any screen. A control is a stick, a directional pad or a button, and a button does anything:
+its thumb on any screen. All of it is then made smaller or larger, towards the thumbs, by one scale: what feels
+right is a size in centimeters, not a share of the screen. A control is a stick, a directional pad or a button, and a button does anything:
 
     {"kind": "button", "does": [["pad:A"]], "side": 1, "x": .22, "y": .44, "size": .13}
 
 `does` has steps, played one after the other, each with the names pressed together: "pad:A", "mouse:left", "LEFTCTRL".
 A single step lasts as long as the finger. "tux:menu" is the small button that opens our own menu: there is always one.
 """
+import copy
 import math
 from collections import Counter
 
@@ -20,6 +22,7 @@ COLUMN, STRIP = .36, .44                         # heights of the screen that th
 SMALLEST, LARGEST, MOST, MOST_STEPS = .05, .8, 60, 12
 TAP, AGAIN, CLICK, TURBO = .18, .30, 34, 45       # seconds a tap lasts, seconds to the second one; ms of a step in a macro and of half a turbo beat
 GROW, AROUND, FLOATING = 1.4, 1.12, 1.7           # how far beyond its drawing a button, a stick and a floating stick still feel the finger
+LOW, THUMB, STICK_MM = .16, .5, 27                # below this, a control keeps to the bottom edge; height where the thumbs rest; a real stick is this wide
 RECENTER = .35                                  # part of a fixed stick where the thumb may land without pushing it
 _KEYS_OF = {"wasd": ("W", "S", "A", "D"), "arrows": ("UP", "DOWN", "LEFT", "RIGHT")}  # up, down, left, right
 WHEEL = {"wheel_up": 120, "wheel_down": -120}
@@ -45,9 +48,9 @@ def _stick(does, side, x, y, size):
 
 def preset(place, style):
     """The sticks change places between an Xbox and a PlayStation controller; the rest stays."""
-    spots = {"over": ((.23, .56, .34), (.43, .22, .28), (.12, .13), ((.11, .90, .15), (.30, .90, .15)), (.075, .30, .085)),
-             "sides": ((.18, .66, .32), (.18, .31, .28), (.10, .115), ((.10, .92, .14), (.27, .92, .14)), (.07, .08, .085)),
-             "below": ((.22, .18, .32), (.52, .15, .25), (.093, .105), ((.08, .395, .12), (.25, .395, .12)), (.39, .39, .08))}[place]
+    spots = {"over": ((.23, .56, .34), (.43, .22, .28), (.12, .13), ((.11, .90, .15), (.30, .90, .15)), (.075, .30, .095)),
+             "sides": ((.18, .66, .32), (.18, .32, .28), (.10, .115), ((.10, .92, .14), (.27, .92, .14)), (.06, .07, .085)),
+             "below": ((.22, .18, .32), (.52, .15, .25), (.093, .105), ((.08, .395, .12), (.25, .395, .12)), (.39, .39, .085))}[place]
     high, low, (apart, face), (trigger, shoulder), click = spots
     first, second = (high, low) if style != "playstation" else (low, high)
     cross = {"kind": "dpad", "does": "hat", "side": -1, "x": second[0], "y": second[1], "size": low[2] if style != "playstation" else high[2] * .9}
@@ -57,13 +60,16 @@ def preset(place, style):
     for side, names in ((-1, ("LT", "LB", "LS")), (1, ("RT", "RB", "RS"))):
         controls += [_button(names[0], side, *trigger, "wide"), _button(names[1], side, *shoulder, "wide"), _button(names[2], side, *click)]
     quick = [["pad:GUIDE", "pad:A"]]  # what opens the quick menu of Steam on any controller
-    if place == "over":
-        extra, ours = (("GUIDE", 0, -.24, .93), ("VIEW", 0, -.12, .93), ("MENU", 0, .12, .93), (quick, 0, .24, .93)), (0, 0, .93, .06)
-    elif place == "sides":
-        extra, ours = (("GUIDE", -1, .29, .08), ("VIEW", -1, .18, .08), ("MENU", 1, .18, .08), (quick, 1, .29, .08)), (1, .18, .475, .05)
+    if place == "sides":  # what is not for playing stays small, at the bottom
+        extra, ours, size = (("GUIDE", -1, .255, .07), ("VIEW", -1, .16, .07), ("MENU", 1, .16, .07), (quick, 1, .25, .07)), (1, .325, .07, .06), .085
+    elif place == "over":
+        extra, ours, size = (("GUIDE", 0, -.22, .055), ("VIEW", 0, -.115, .055), ("MENU", 0, .115, .055), (quick, 0, .22, .055)), (0, 0, .055, .075), .09
     else:
-        extra, ours = (("GUIDE", 0, -.055, .07), ("VIEW", 0, -.055, .20), ("MENU", 0, .055, .20), (quick, 0, .055, .07)), (0, 0, .34, .06)
-    return controls + [_button(name, side, x, y, .075) for name, side, x, y in extra] + [_button(OURS, *ours)]
+        extra, ours, size = (("GUIDE", 0, -.055, .165), ("VIEW", 0, -.055, .26), ("MENU", 0, .055, .26), (quick, 0, .055, .165)), (0, 0, .06, .07), .085
+    controls += [_button(name, side, x, y, size) for name, side, x, y in extra] + [_button(OURS, *ours)]
+    for control in controls:
+        control["low"] = place == "below" or control["y"] < LOW
+    return controls
 
 
 def clean(controls):
@@ -72,7 +78,7 @@ def clean(controls):
     for one in controls if isinstance(controls, list) else ():
         try:
             kind, does = one["kind"], one["does"]
-            fixed = {"kind": kind, "side": max(-1, min(1, int(one["side"]))), "x": max(-3., min(3., float(one["x"]))), "y": max(0., min(1., float(one["y"]))), "size": max(SMALLEST, min(LARGEST, float(one["size"])))}
+            fixed = {"kind": kind, "side": max(-1, min(1, int(one["side"]))), "x": max(-3., min(3., float(one["x"]))), "y": max(-2., min(3., float(one["y"]))), "low": bool(one.get("low", float(one["y"]) < LOW)), "size": max(SMALLEST, min(LARGEST, float(one["size"])))}
             if kind == "button":
                 steps = [[name for name in step if known(name)] for step in does[:MOST_STEPS]]
                 fixed.update(does=[step for step in steps if step], shape="wide" if one.get("shape") == "wide" else "round", mode=one.get("mode") if one.get("mode") in MODES else "hold")
@@ -87,7 +93,7 @@ def clean(controls):
             continue
     good = good[:MOST]
     if good and not any(c["does"] == OURS for c in good):
-        good.append(_button(OURS, 0, 0, .93, .06))
+        good.append({**_button(OURS, 0, 0, .055, .075), "low": True})
     return good
 
 
@@ -107,7 +113,7 @@ class Gamepad:
 
     def __init__(self, pad, mouse, keyboard, config, later, ours):
         self.pad, self.mouse, self.keyboard, self.config, self.later, self._ours = pad, mouse, keyboard, config, later, ours
-        self.boxes, self.size, self.unit = [], (1, 1), 1
+        self.boxes, self.size, self.unit, self.natural = [], (1, 1), 1, .7  # the scale that suits this screen
         self.fingers, self.latched, self.sticks, self.crosses = {}, set(), {}, {}  # finger: what it holds; stick: (x, y) from -1 to 1; cross: its four directions
         self._names, self._tapped, self._turbo, self._part = Counter(), {}, set(), [0., 0.]
 
@@ -132,46 +138,81 @@ class Gamepad:
 
     def edit(self):
         """From here on the controls belong to the user. Returns a way back."""
-        layouts, name = self.config["joy_layouts"], self.place_name
-        before = [dict(c) for c in layouts[name]] if name in layouts else None
-        layouts[name] = [dict(c) for c in self.controls]
+        keys = ("joy_layouts", "joy_size", "joy_active", "joy_place")
+        before = copy.deepcopy({key: self.config[key] for key in keys})
+        self.config["joy_layouts"][self.place_name] = copy.deepcopy(self.controls)
 
         def undo():
             self.cancel()
-            if before is None:
-                layouts.pop(name, None)
-            else:
-                layouts[name] = before
+            self.config.update(before)
             self.place(*self.size)
         return undo
 
     def reset(self):
+        """The layout it came with. The ones that were saved stay saved."""
         self.cancel()
-        self.config["joy_layouts"][self.place_name] = [dict(c) for c in self._preset()]
+        self.config.update(joy_size=0, joy_active="")
+        self.config["joy_layouts"][self.place_name] = copy.deepcopy(self._preset())
         self.place(*self.size)
+
+    # ---- layouts with a name -------------------------------------------------
+
+    def save(self, name):
+        """What is on the screen: where it is, the controls and the size of them all."""
+        self.config["joy_saved"][name] = {"place": self.place_name, "size": round(self.scale * 100), "controls": copy.deepcopy(self.controls)}
+        self.config["joy_active"] = name
+
+    def use(self, name):
+        one = self.config["joy_saved"][name]
+        self.cancel()
+        self.config.update(joy_place=one["place"], joy_size=one["size"], joy_active=name)
+        self.config["joy_layouts"][one["place"]] = copy.deepcopy(one["controls"])
+        self.place(*self.size)
+
+    def rename(self, old, new):
+        saved = self.config["joy_saved"]
+        saved[new] = saved.pop(old)
+        if self.config["joy_active"] == old:
+            self.config["joy_active"] = new
+
+    def forget(self, name):
+        self.config["joy_saved"].pop(name, None)
+        if self.config["joy_active"] == name:
+            self.config["joy_active"] = ""
 
     def place(self, width, height):
         """Rectangles, from the middle of each control."""
         self.size, self.unit = (width, height), min(height, width / 1.25)
         self.boxes = [self._box(control) for control in self.controls]
 
+    def suit(self, millimeters):
+        """From the height of the screen: sticks as wide as the real ones, on a handheld or on a large tablet."""
+        self.natural = max(.45, min(1, STICK_MM / .34 / millimeters)) if 50 < millimeters < 2000 else .7
+
+    @property
+    def scale(self):
+        return self.config["joy_size"] / 100 if self.config["joy_size"] else self.natural
+
     def _box(self, control):
-        unit, (width, height) = self.unit, self.size
-        x = {-1: control["x"] * unit, 0: width / 2 + control["x"] * unit, 1: width - control["x"] * unit}[control["side"]]
-        tall = control["size"] * unit
-        return x, height - control["y"] * unit, tall, tall * (.62 if control.get("shape") == "wide" else 1)
+        unit, (width, height), scale = self.unit, self.size, self.scale
+        x = control["x"] * scale * unit
+        x = {-1: x, 0: width / 2 + x, 1: width - x}[control["side"]]
+        up = control["y"] * scale if control["low"] else THUMB + (control["y"] - THUMB) * scale
+        tall = control["size"] * scale * unit
+        return x, height - up * unit, tall, tall * (.62 if control.get("shape") == "wide" else 1)
 
     def move(self, index, x, y, snap=0):
         """Kept from the nearest side, or from the middle, so that it stays there on another screen."""
         control, (width, height), unit = self.controls[index], self.size, self.unit
-        _x, _y, w, h = self.boxes[index]
+        w, h = self.boxes[index][2:]
         x, y = max(w / 2, min(width - w / 2, x)), max(h / 2, min(height - h / 2, y))
         side = -1 if x < width * .4 else 1 if x > width * .6 else 0
         far = {-1: x, 0: x - width / 2, 1: width - x}[side] / unit
         up = (height - y) / unit
         if snap:
             far, up = round(far / snap) * snap, round(up / snap) * snap
-        control.update(side=side, x=round(far, 4), y=round(up, 4))
+        low, scale = self.place_name == "below" or up < LOW, self.scale
+        control.update(side=side, low=low, x=round(far / scale, 4), y=round(up / scale if low else THUMB + (up - THUMB) / scale, 4))
         self.boxes[index] = self._box(control)
 
     def resize(self, index, size):
@@ -180,6 +221,7 @@ class Gamepad:
 
     def add(self, control):
         if len(self.controls) < MOST:
+            control.setdefault("low", False)
             self.controls.append(control)
             self.boxes.append(self._box(control))
         return len(self.controls) - 1
@@ -195,14 +237,14 @@ class Gamepad:
 
     def reach(self, index):
         """Half width and half height of where it feels the finger."""
-        _x, _y, w, h = self.boxes[index]
+        w, h = self.boxes[index][2:]
         kind = self.controls[index]["kind"]
         grow = GROW if kind == "button" else FLOATING if kind == "stick" and self.config["joy_stick"] == "floating" else AROUND
         return w / 2 * grow, h / 2 * grow
 
     def _feels(self, index, x, y):
         """0 in the middle, 1 at the limit, None outside."""
-        (cx, cy, _w, _h), (w, h) = self.boxes[index], self.reach(index)
+        (cx, cy), (w, h) = self.boxes[index][:2], self.reach(index)
         if self.controls[index].get("shape") == "wide":
             far = max(abs(x - cx) / w, abs(y - cy) / h)
         else:
@@ -229,7 +271,7 @@ class Gamepad:
     def _down_big(self, index, x, y, finger, now):
         if any(f.get("index") == index for f in self.fingers.values()):
             return False
-        control, (cx, cy, w, _h) = self.controls[index], self.boxes[index]
+        control, (cx, cy, w) = self.controls[index], self.boxes[index][:3]
         held = self.fingers[finger] = {"kind": control["kind"], "index": index, "since": now, "from": (x, y), "far": 0, "click": None}
         if control["kind"] == "stick":
             if self.config["joy_stick"] == "floating":

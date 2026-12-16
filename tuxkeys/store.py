@@ -14,8 +14,10 @@ from gi.repository import GLib
 FOLDER = os.path.join(GLib.get_user_data_dir(), "tuxkeys")
 STICKERS = os.path.join(FOLDER, "stickers")
 COPIES = os.path.join(FOLDER, "clipboard.json")
+BACKGROUNDS = os.path.join(FOLDER, "backgrounds")
 PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 LARGEST = 30_000_000     # bytes in one sticker
+WIDEST = 2560            # pixels of a background: photos of a phone are far larger than any keyboard
 MOST = 1_000_000_000     # bytes in a whole backup, unpacked
 PRIVATE = ("plasma_keyboard", "starts")   # belong to this computer, not to the user
 
@@ -77,15 +79,41 @@ def add_sticker(content, ending=".png"):
     return path
 
 
+# ---- backgrounds ---------------------------------------------------------------
+
+def keep_picture(path):
+    """Our own copy, upright and not larger than needed: the theme survives even if the photo is moved. Returns its path."""
+    from gi.repository import GdkPixbuf
+    picture = GdkPixbuf.Pixbuf.new_from_file(path).apply_embedded_orientation()
+    width, height = picture.get_width(), picture.get_height()
+    if max(width, height) > WIDEST:
+        share = WIDEST / max(width, height)
+        picture = picture.scale_simple(max(1, round(width * share)), max(1, round(height * share)), GdkPixbuf.InterpType.BILINEAR)
+    kind, options = ("png", {}) if picture.get_has_alpha() else ("jpeg", {"quality": "90"})
+    _done, content = picture.save_to_bufferv(kind, list(options), list(options.values()))
+    ours = os.path.join(BACKGROUNDS, hashlib.sha256(content).hexdigest()[:20] + (".png" if kind == "png" else ".jpg"))
+    _write(ours, content)
+    return ours
+
+
+def _looks(settings):
+    """Every look in the settings: the one in use and those of the themes."""
+    return [settings] + [one["look"] for one in settings.get("my_themes") or [] if isinstance(one, dict) and isinstance(one.get("look"), dict)]
+
+
 # ---- backup ------------------------------------------------------------------
 
 def back_up(path, config):
-    settings = {key: value for key, value in config.items() if key not in PRIVATE}
+    settings = json.loads(json.dumps({key: value for key, value in config.items() if key not in PRIVATE}))
     with zipfile.ZipFile(path + ".new", "w", zipfile.ZIP_DEFLATED) as archive:
-        if config["image"] and os.path.exists(config["image"]):
-            name = "background" + os.path.splitext(config["image"])[1].lower()
-            archive.write(config["image"], name)
-            settings["image"] = name
+        pictures = {}
+        for look in _looks(settings):
+            image = look.get("image")
+            if image and image not in pictures:
+                pictures[image] = f"backgrounds/{len(pictures)}{os.path.splitext(image)[1].lower()}" if os.path.exists(image) else ""
+                if pictures[image]:
+                    archive.write(image, pictures[image])
+            look["image"] = pictures.get(image, "")
         archive.writestr("config.json", json.dumps(settings, ensure_ascii=False, indent=2))
         if os.path.exists(COPIES):
             archive.write(COPIES, "clipboard.json")
@@ -107,10 +135,13 @@ def restore(path, config):
             raise NotABackup
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
         raise NotABackup from error
-    image = os.path.basename(str(settings.get("image", "")))
-    if image.startswith("background") and image in files and image.endswith(PICTURES):
-        _write(os.path.join(FOLDER, image), files[image])
-        settings["image"] = os.path.join(FOLDER, image)
+    for look in _looks(settings):
+        image = str(look.get("image") or "")
+        if image in files and image.endswith(PICTURES) and (image.startswith("backgrounds/") or image.startswith("background.")):
+            look["image"] = os.path.join(BACKGROUNDS, hashlib.sha256(files[image]).hexdigest()[:20] + os.path.splitext(image)[1])
+            _write(look["image"], files[image])
+        else:
+            look["image"] = ""
     if "clipboard.json" in files:
         _write(COPIES, files["clipboard.json"])
     for name, content in files.items():

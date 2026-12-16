@@ -13,8 +13,8 @@ class StoreTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
-        for name in ("FOLDER", "STICKERS", "COPIES"):
-            where = mock.patch.object(store, name, os.path.join(self.folder, "data", {"FOLDER": "", "STICKERS": "stickers", "COPIES": "clipboard.json"}[name]))
+        for name in ("FOLDER", "STICKERS", "COPIES", "BACKGROUNDS"):
+            where = mock.patch.object(store, name, os.path.join(self.folder, "data", {"FOLDER": "", "STICKERS": "stickers", "COPIES": "clipboard.json", "BACKGROUNDS": "backgrounds"}[name]))
             where.start()
             self.addCleanup(where.stop)
         self.config = Config(os.path.join(self.folder, "config.json"))
@@ -34,6 +34,29 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(Config(fresh.path)["theme"], "plum")
         self.assertEqual(store.load_copies(), ([("text/plain", "olá ✓".encode())], [("image/png", b"\x89PNG\x00\xff")]))
         self.assertEqual(store.stickers(), [sticker])
+
+    def test_photos_of_the_themes(self):
+        from gi.repository import GdkPixbuf
+        photo = os.path.join(self.folder, "huge.png")
+        picture = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 4000, 1000)
+        picture.fill(0x336699FF)
+        picture.savev(photo, "png", [], [])
+        ours = store.keep_picture(photo)
+        os.remove(photo)
+        kept = GdkPixbuf.Pixbuf.new_from_file(ours)
+        self.assertEqual((kept.get_width(), kept.get_height()), (2560, 640))
+        self.config.update(fill="image", image=ours)
+        self.config.add_theme("Photo")
+        self.config.reset_look("light")
+        path = os.path.join(self.folder, "y.tuxkeys")
+        store.back_up(path, self.config)
+        self.assertEqual(self.config["my_themes"][0]["look"]["image"], ours)  # the backup changes nothing here
+        os.remove(ours)
+        fresh = Config(os.path.join(self.folder, "other.json"))
+        store.restore(path, fresh)
+        self.assertEqual((fresh["image"], fresh["theme"]), ("", "light"))
+        fresh.use_theme("Photo")
+        self.assertTrue(os.path.exists(fresh["image"]))
 
     def test_strangers_are_refused(self):
         path = os.path.join(self.folder, "bad")

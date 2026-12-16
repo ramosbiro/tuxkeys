@@ -2,6 +2,18 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.3 (2026-12-16)
+
+After the first tests on a real handheld:
+
+- Gamepad: buttons as large as the real ones, measured in centimeters, with one slider that resizes all of them.
+- Gamepad: layouts with a name. Save the one on the screen, choose another with a touch, rename, remove; the original is always there.
+- Gamepad: at the sides or below, any window makes room for it, not only full-screen ones, and the opacity works there too.
+- Gamepad: system buttons and its menu are small and at the bottom. Its settings open in front of it, and it comes back afterwards.
+- Themes of your own: touch + to make one from what is on the screen, give it a name, and everything you change stays in it. Photos as background are copied, so they never go missing, and are in the backup.
+- The settings take the room above the keyboard, with a border, so that you see what changes.
+- Every panel has the button that hides the keyboard, and the stickers are among the tools.
+
 ## 0.3.2 (2026-12-16)
 
 - A new version never comes in while the keyboard or the gamepad is open: it waits until both are closed, or until the session ends.

@@ -40,7 +40,7 @@ EMOJI_ROW, SHORT_ROW = .86, .74   # height of these rows compared with a letter 
 SYMBOLS = "←↑↓→❖⌫⇧☰↵␣⇤⇥⇇⇉"
 TOOLS = (("full", "full"), ("float", "float"), ("split", "split"), ("one_hand", "hand"),
          ("resize", "resize"), ("edit", "edit"), ("undo", "undo"), ("game", "game"),
-         ("joystick", "joystick"), ("touchpad", "pad"), ("pad_side", "pad_side"), ("clipboard", "clipboard"),
+         ("joystick", "joystick"), ("touchpad", "pad"), ("pad_side", "pad_side"), ("clipboard", "clipboard"), ("stickers", "sticker"),
          ("voice", "mic"), ("accounts", "key"), ("on_top", "pin"), ("ghost", "ghost"), ("fit", "fit"), ("themes", "theme"), ("settings", "settings"), ("about", "heart"))
 COLUMNS = -(-len(TOOLS) // 3)
 EDIT = ((("HOME", "⇤"), ("UP", "↑"), ("END", "⇥"), ("@edit:all", "select_all"), ("@edit:copy", "copy")),
@@ -198,6 +198,8 @@ class KeyboardWindow(Gtk.Window):
             self.app.touchpad.connect()
         self.restyle()
         covers = config["fit"] and self.app.arranger.exact or (config["on_top"] or config["game"] or self.app.playing) and not config["fit"]
+        settings = bool(self.app.settings)  # they go above the keyboard, so it takes its own room while they are open
+        covers = covers and not settings
         screen, full, floating = self._monitor(), config["place"] in ("full", "top", "split"), self.floating
         height = screen.height * config["float_height" if floating else "height"] / 100
         width = screen.width if full else min(screen.width, round(height * (config["float_shape"] if floating else 245) / 100))
@@ -226,7 +228,7 @@ class KeyboardWindow(Gtk.Window):
                 GtkLayerShell.set_anchor(self, side, anchored)
             GtkLayerShell.set_margin(self, edge.LEFT, 0 if overlay else self.position[0])
             # forced on top, it covers: the game keeps its size
-            GtkLayerShell.set_exclusive_zone(self, -1 if overlay or covers else height if config["fit"] or config["place"] in ("full", "top") and config["reserve_space"] else 0)
+            GtkLayerShell.set_exclusive_zone(self, -1 if overlay or covers else height if config["fit"] or config["place"] in ("full", "top") and config["reserve_space"] or full and settings else 0)
             self.area.set_size_request(1, 1 if overlay else height)
             self.set_size_request(-1 if full or overlay else width, -1 if overlay else height)
             self.resize(1 if full or overlay else width, 1 if overlay else height)
@@ -237,6 +239,8 @@ class KeyboardWindow(Gtk.Window):
             self.move(screen.x + self.position[0], screen.y + screen.height - height - self.position[1])
         self._measure()
         self.area.queue_draw()
+        if settings:
+            self.app.settings.mold()
 
     def _extent(self):
         """Size of the keyboard itself. The window may be larger: it covers the screen when floating
@@ -321,7 +325,7 @@ class KeyboardWindow(Gtk.Window):
             button = max(inner * 100 / 1600, 38)
             # in the keyboard, the smile shows and hides the emoji; the arrow next to it opens them all
             buttons = [("clipboard", "keyboard" if self.panel == "clipboard" else "clipboard"), ("emoji", "keyboard" if self.panel == "emoji" else "emoji") if self.panel else ("smile", "emoji"),
-                       ("tools", "keyboard" if self.panel in ("tools", "edit") else "tools")]
+                       ("tools", "keyboard" if self.panel in ("tools", "edit") else "tools")] + [("hide", "hide")] * bool(self.panel)
             if not self.panel and voice.available() and config["voice_key"]:
                 buttons.insert(0, ("voice", "mic"))
             if config["game"] and not self.panel:  # no emoji in the middle of a game: what it needs is to be out of the way
@@ -714,6 +718,10 @@ class KeyboardWindow(Gtk.Window):
                 self.resizing = []
         elif name in ("edit", "clipboard", "accounts"):
             self.toggle_panel(name)
+        elif name == "stickers":
+            self.toggle_panel("emoji")
+            self._show_tab(emoji.MINE)
+            self.area.queue_draw()
         elif name == "voice":
             self.toggle_panel()
             self.toggle_voice()
@@ -742,6 +750,7 @@ class KeyboardWindow(Gtk.Window):
             self.config.change(pad_side=side)
             self.set_touchpad(side)
         else:
+            self.toggle_panel()  # the keys come back, to see what changes
             self.app.open_settings({"themes": "appearance", "settings": "keys"}.get(name, name))
 
     def _open_quick(self, button):
@@ -1342,6 +1351,8 @@ class KeyboardWindow(Gtk.Window):
                 self._text(cr, _("clipboard_empty"), scroller.x + scroller.width / 2, scroller.y + scroller.height / 2, self.unit * .36, colors["soft"], scroller.width * .9)
         elif scroller is self.stickers:
             scroller.paint(cr, pressed, colors, self.unit * config["corners"] / 100)
+            if not any(scroller.items):  # only the one that adds
+                self._text(cr, _("sticker_add"), scroller.x + scroller.width / 2, scroller.y + scroller.height / 2, self.unit * .36, colors["soft"], scroller.width * .6)
         elif scroller is self.strip or not self.panel and self._hidden_emoji < 1 and not self.offers and config["emoji_row"] and not config["game"] and not self.listener.active:
             cr.save()
             cr.rectangle(*self.slots)
@@ -1556,7 +1567,25 @@ class KeyboardWindow(Gtk.Window):
         cr.set_line_join(cairo.LINE_JOIN_ROUND)
         cr.translate(cx, cy)
         r = s * .62
-        if name == "joystick":
+        if name == "sticker":  # a square with a smile and a corner that peels off
+            k = r * .95
+            cr.move_to(k, -k * .1)
+            cr.line_to(k, -k * .65)
+            cr.curve_to(k, -k, k, -k, k * .65, -k)
+            cr.line_to(-k * .65, -k)
+            cr.curve_to(-k, -k, -k, -k, -k, -k * .65)
+            cr.line_to(-k, k * .65)
+            cr.curve_to(-k, k, -k, k, -k * .65, k)
+            cr.line_to(-k * .1, k)
+            cr.line_to(k, -k * .1)
+            cr.line_to(k * .25, -k * .1)
+            cr.curve_to(-k * .1, -k * .1, -k * .1, -k * .1, -k * .1, k * .25)
+            cr.line_to(-k * .1, k)
+            cr.stroke()
+            for dot in (-.5, .12):
+                cr.arc(k * dot, -k * .5, k * .07, 0, turn)
+                cr.stroke()
+        elif name == "joystick":
             cr.arc(0, -r * .55, r * .42, 0, turn)
             cr.move_to(0, -r * .13)
             cr.line_to(0, r * .45)

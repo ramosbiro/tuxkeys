@@ -19,7 +19,7 @@ Most on-screen keyboards copy a phone: letters, and little else. TuxKeys is a PC
 - **Games in full screen.** The keyboard stays above them, as transparent as you like, or the game moves up and the keyboard takes the room below.
 - **Voice typing, offline**, in 31 languages. Download a voice once; from then on, what you say never leaves the computer.
 - **Accounts.** Logins and passwords typed with one touch, kept in the keyring of your system, never copied, shown or put in the backup.
-- **Yours.** Twelve themes, every color, gradients or a picture, shapes, fonts. One backup file brings everything back.
+- **Yours.** Twelve themes, and as many of your own as you want, with every color, gradients or a photo, shapes and fonts. One backup file brings everything back.
 - **The right shape.** ANSI, ISO, Brazilian ABNT2, Japanese JIS and Korean KS, with an interface in 81 languages.
 
 ## Install
@@ -52,13 +52,13 @@ Open **TuxKeys** from the menu. The same icon hides it. For a shortcut or a hard
 
 ![The gamepad over a game](docs/shots/gamepad.webp)
 
-Open **TuxKeys Gamepad** from the menu, or the tools of the keyboard, before the game. The small button with two sliders opens its menu.
+Open **TuxKeys Gamepad** from the menu, or the tools of the keyboard, before the game. The small button with two sliders, at the bottom, opens its menu: opacity, size of all the buttons, layouts.
 
 - **Edit controls** turns every control yellow. Touch one and it turns green: drag it anywhere, pull its corner or use two fingers to resize it. Duplicate, remove, or add buttons, sticks and directional pads.
 - **Change function** gives a button any command of the gamepad, the mouse or the keyboard, several pressed together, or one after the other as a macro. It can stay pressed while you hold it, switch on and off, or repeat.
 - A stick can also move the mouse, or press W A S D or the arrows, for games without support for controllers.
 - The touch that does not land on a control goes to the game.
-- Save a layout for each game, and everything goes in the backup.
+- **Layouts** with a name, for each game or each person: a touch changes from one to another. Everything goes in the backup.
 
 Good to know: on a handheld with its own controls, games may take this one as player 2. Steam's game mode (gamescope) shows other programs over the game but, up to version 3.17.1, does not pass them the touches, so there the gamepad needs a newer one; desktop mode has no such limit. The PlayStation and Nintendo letters are only drawings: the game still sees an Xbox controller.
 

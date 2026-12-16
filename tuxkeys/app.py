@@ -157,7 +157,7 @@ class App(Gtk.Application):
         if not source.watch(self.window.refresh_layout):
             GLib.timeout_add(700, self.window.refresh_layout)
         fitted = Gio.SimpleAction.new("fitted", GLib.VariantType.new("s"))
-        fitted.connect("activate", lambda _a, value: setattr(self.arranger, "fitted", value.unpack()))
+        fitted.connect("activate", lambda _a, value: (setattr(self.arranger, "fitted", value.unpack()), self.joystick and self.joystick.area.queue_draw()))
         self.add_action(fitted)
         for name in ("donate", "donate-later"):
             action = Gio.SimpleAction.new(name, None)
@@ -222,6 +222,12 @@ class App(Gtk.Application):
             self.joystick.close_pad()
         if back and self._from_keyboard:
             self.show()
+
+    def settings_for_game(self):
+        """The gamepad would be in front of them: it comes back when they close."""
+        self.joystick.close_pad()
+        self.open_settings("joystick")
+        self.settings.connect("destroy", lambda _w: self.later(50, lambda: self.joystick.get_visible() or self.open_joystick()))
 
     def keyboard_for_game(self):
         """To type in the middle of a game. Hiding the keyboard brings the gamepad back."""
@@ -290,10 +296,17 @@ class App(Gtk.Application):
             self.settings.destroy()
         if not self.settings:
             self.settings = SettingsWindow(self, page)
-            self.settings.connect("destroy", lambda _w: setattr(self, "settings", None))
+            self.settings.connect("destroy", self._settings_closed)
+            if self.window.get_visible():
+                self.window.place()
         else:
             self.settings.open(page)
-        self.settings.present()
+        self.later(80, lambda: self.settings and self.settings.present())  # the desktop must know first what the keyboard takes
+
+    def _settings_closed(self, _window):
+        self.settings = None
+        if self.window.get_visible():
+            self.window.place()
 
     def choose_file(self, title, chosen, pictures=False, save_as=None):
         """The file dialog of the desktop; `chosen` gets the path."""

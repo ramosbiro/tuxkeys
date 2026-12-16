@@ -3,11 +3,12 @@ import colorsys
 import time
 
 import cairo
-from gi.repository import Gdk, Gtk, Pango
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
 from . import gamepad, pad, store, theme, voice, words, xkb
 from .about import build_about
 from .accounts import NoKeyring
+from .config import DEFAULTS, LOOK
 from .i18n import _, language
 from .keycodes import KEYS
 
@@ -15,6 +16,10 @@ MOST_LAYOUTS, MOST_STEPS = 4, 12
 MODIFIERS = {"LEFTCTRL", "RIGHTCTRL", "LEFTSHIFT", "RIGHTSHIFT", "LEFTALT", "RIGHTALT", "LEFTMETA"}
 STYLE = """
 .tux, .tux viewport, .tux list, .tux stack, .tux scrolledwindow {{ background: {base}; color: {text}; }}
+window.tux decoration, window.tux decoration:backdrop {{ border-radius: 12px; border: none; box-shadow: 0 0 0 2px {accent}, 0 12px 48px 6px rgba(0,0,0,.65); margin: 24px; }}
+.tux headerbar {{ border-radius: 12px 12px 0 0; }}
+window.tux.maximized headerbar {{ border-radius: 0; border: 2px solid {accent}; border-bottom: none; }}
+window.tux.maximized .whole {{ border: 2px solid {accent}; border-top: none; }}
 .tux headerbar {{ background: {side}; color: {text}; border: none; box-shadow: none; min-height: 42px; }}
 .tux headerbar button {{ background: none; border: none; box-shadow: none; color: {text}; }}
 .tux label {{ color: {text}; text-shadow: none; }}
@@ -32,6 +37,7 @@ STYLE = """
 .tux button:disabled label {{ color: {soft}; }}
 .tux button.theme {{ padding: 6px; background: none; }}
 .tux button.theme:checked {{ background: {accent}; }}
+.tux button.more {{ min-height: 62px; border: 2px dashed alpha({accent}, .6); background: none; }}
 .tux button.main {{ background: {accent}; }}
 .tux button.main label {{ color: {on_accent}; font-weight: 700; }}
 .tux button:focus {{ outline: 2px solid {accent}; outline-offset: 2px; }}
@@ -176,8 +182,6 @@ class SettingsWindow(Gtk.Window):
         self._style = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self._style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
         self._restyle()
-        screen = self.keyboard._monitor()
-        self.set_default_size(min(900, screen.width - 20), min(640, max(340, screen.height - self.keyboard.get_allocated_height() - 110)))
         self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self._side = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
         self._side.get_style_context().add_class("side")
@@ -191,14 +195,38 @@ class SettingsWindow(Gtk.Window):
             self._side.add(label(_(name)))
             self._names.append(name)
         self._side.connect("row-selected", lambda _l, row: row and self._stack.set_visible_child_name(self._names[row.get_index()]))
-        content = box(0, True)
-        content.pack_start(self._side, False, False, 0)
+        content, side = box(0, True), Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        content.get_style_context().add_class("whole")
+        side.get_style_context().add_class("side")
+        side.add(self._side)
+        content.pack_start(side, False, False, 0)
         content.pack_start(self._stack, True, True, 0)
         self.add(content)
-        self.show_all()
-        self._editor_card.hide()
-        self._fill_options()
+        self._molded = None
+        self.mold()
+        content.show_all()
+        self.get_titlebar().show_all()
+        self._settle()
         self.open(page)
+
+    def mold(self):
+        """Never behind the keyboard: all the room above it on a small screen, part of it on a large one."""
+        screen, keyboard = self.keyboard._monitor(), self.keyboard
+        taken = keyboard._size[1] if keyboard.get_visible() and not keyboard.floating else 0
+        free = screen.height - taken
+        if (free, screen.width) == self._molded:
+            return
+        self._molded = free, screen.width
+        width, height = min(900, screen.width - 20), min(640, free - 90)
+        if keyboard.layered and free < 760:
+            self.set_default_size(width, max(200, height))
+            self.maximize()  # the desktop knows what the keyboard left, and follows it when it changes
+            return
+        self.unmaximize()
+        self.resize(width, max(200, height))
+        if not keyboard.layered:  # on X11 nobody keeps windows away from the keyboard, so it is up to us
+            top = self.get_display().get_primary_monitor() or self.get_display().get_monitor(0)
+            self.move(screen.x + (screen.width - width) // 2, top.get_workarea().y + 4 + (taken if self.config["place"] == "top" else 0))
 
     def open(self, page):
         self._side.select_row(self._side.get_row_at_index(self._names.index(page)))
@@ -214,7 +242,13 @@ class SettingsWindow(Gtk.Window):
     # ---- helpers ---------------------------------------------------------
 
     def _look(self, **values):
-        self.config.change(**values)
+        self.config.update(values)
+        self.config.keep_theme()
+        self.config.change()
+        if hasattr(self, "_offer"):
+            self._offer.set_visible(not self.config["my_theme"] and self._changed())
+            for preview in self._previews:
+                preview.queue_draw()
         self.keyboard.restyle()
         self._restyle()
 
@@ -252,20 +286,65 @@ class SettingsWindow(Gtk.Window):
     def _appearance(self):
         page, config = box(16), self.config
         gallery, group = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, column_spacing=6, row_spacing=6, homogeneous=True), None
-        self._theme_buttons = {}
-        for name in theme.THEMES:
-            button = Gtk.RadioButton.new_from_widget(group)
+        self._previews = []
+        for mine, name in [(False, name) for name in theme.THEMES] + [(True, one["name"]) for one in config["my_themes"]]:
+            button, column = Gtk.RadioButton.new_from_widget(group), box(4)
             button.set_mode(False)
             button.get_style_context().add_class("theme")
-            button.add(self._preview(theme.THEMES[name]))
-            button.set_active(name == config["theme"])
-            button.connect("toggled", lambda b, n=name: b.get_active() and self._choose_theme(n))
-            button.connect("clicked", lambda b, n=name: b.get_active() and config["colors"] and self._choose_theme(n))
+            column.pack_start(self._preview(lambda m=mine, n=name: self._colors_of(m, n), lambda m=mine, n=name: self._photo_of(m, n)), False, False, 0)
+            self._previews.append(column)
+            if mine:
+                caption = label(name)
+                caption.set_xalign(.5)
+                caption.set_ellipsize(Pango.EllipsizeMode.END)
+                caption.set_max_width_chars(9)
+                column.pack_start(caption, False, False, 0)
+            button.add(column)
+            button.set_active(name == config["my_theme"] if mine else not config["my_theme"] and name == config["theme"])
+            button.connect("clicked", lambda b, m=mine, n=name: b.get_active() and self._choose_theme(m, n))
             group = group or button
             gallery.add(button)
-        page.pack_start(card(label(_("themes"), "heading"), gallery), False, False, 0)
+        more = Gtk.Button(valign=Gtk.Align.START)
+        more.get_style_context().add_class("more")
+        more.add(label("+", "number"))
+        more.get_child().set_xalign(.5)
+        more.set_tooltip_text(_("theme_save"))
+        more.connect("clicked", lambda _b: self._new_theme())
+        gallery.add(more)
+        themes = card(label(_("themes"), "heading"), gallery)
+        self._offer = Gtk.Button(label=_("theme_save"), halign=Gtk.Align.START)
+        self._offer.get_style_context().add_class("main")
+        self._offer.connect("clicked", lambda _b: self._new_theme())
+        themes.pack_start(self._offer, False, False, 0)
+        if config["my_theme"]:
+            named, remove, row = Gtk.Entry(text=config["my_theme"], max_length=30), Gtk.Button(label=_("remove")), box(10, True)
+            named.connect("activate", lambda e: self._rename_theme(e.get_text()))
+            named.connect("focus-out-event", lambda e, _v: self._rename_theme(e.get_text()) and False)
+            remove.connect("clicked", lambda _b: (config.remove_theme(), self._again()))
+            self._named = row
+            row.pack_start(label(_("theme_name")), False, False, 0)
+            row.pack_start(named, True, True, 0)
+            row.pack_start(remove, False, False, 0)
+            themes.pack_start(row, False, False, 0)
+            themes.pack_start(label(_("theme_note"), "soft", wrap=True), False, False, 0)
+        page.pack_start(themes, False, False, 0)
 
-        self._dots, dots = {}, Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8, homogeneous=True)
+        self._dots, self._part, self._file, self._editor_card = {}, None, None, None
+        if config["my_theme"]:
+            self._tools(page)
+        return page
+
+    def _tools(self, page):
+        """What a theme of one's own is made of."""
+        config = self.config
+        self._file = Gtk.Button(label=_("choose"))
+        self._file.connect("clicked", lambda _b: self._choose_image())
+        fills = box(6, True)
+        fills.pack_start(self._choice([("solid", _("solid")), ("gradient", _("gradient")), ("image", _("image"))], config["fill"], self._choose_fill), False, False, 0)
+        fills.pack_start(self._file, False, False, 0)
+        page.pack_start(card(label(_("background"), "heading"), fills, line(_("opacity"), self._slider("opacity", 0, 100, self._look))), False, False, 0)
+
+        dots = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8, homogeneous=True)
         for part, text in (("background", "background"), ("background2", "gradient"), ("key", "keys"), ("special", "special"), ("text", "letters"), ("soft", "symbols"), ("accent", "accent"), ("line", "border"), ("game", "game")):
             dot = Gtk.DrawingArea(width_request=44, height_request=34, halign=Gtk.Align.CENTER)
             dot.connect("draw", self._draw_dot, part)
@@ -279,18 +358,10 @@ class SettingsWindow(Gtk.Window):
             button.connect("clicked", lambda _b, p=part: self._edit(p))
             dots.add(button)
             self._dots[part] = dot
-        self._part = None
         self._editor = ColorEditor(self._recolor)
         self._editor_card = box()
         self._editor_card.pack_start(self._editor, False, False, 6)
         page.pack_start(card(label(_("colors"), "heading"), dots, self._editor_card), False, False, 0)
-
-        self._file = Gtk.Button(label=_("choose"))
-        self._file.connect("clicked", lambda _b: self._choose_image())
-        fills = box(6, True)
-        fills.pack_start(self._choice([("solid", _("solid")), ("gradient", _("gradient")), ("image", _("image"))], config["fill"], self._choose_fill), False, False, 0)
-        fills.pack_start(self._file, False, False, 0)
-        page.pack_start(card(label(_("background"), "heading"), fills, line(_("opacity"), self._slider("opacity", 0, 100, self._look))), False, False, 0)
 
         page.pack_start(card(label(_("keys"), "heading"),
                              line(_("corners"), self._slider("corners", 0, 50, self._look)),
@@ -307,29 +378,82 @@ class SettingsWindow(Gtk.Window):
         fonts.connect("changed", lambda c: self._look(font=c.get_active_id()))
         page.pack_start(card(label(_("letters"), "heading"), line(_("font"), fonts), line(_("size"), self._slider("letter_size", 60, 150, self._look)),
                              self._switch(_("bold"), config["bold"], lambda v: self._look(bold=v))), False, False, 0)
-        reset = Gtk.Button(label=_("reset"), halign=Gtk.Align.START)
-        reset.connect("clicked", lambda _b: self._reset())
-        page.pack_start(reset, False, False, 0)
-        return page
 
-    def _choose_theme(self, name):
-        self._look(theme=name, colors={})
-        for dot in self._dots.values():
-            dot.queue_draw()
-        if self._part:
-            self._editor.set_color(theme.colors(self.config)[self._part])
+    def _colors_of(self, mine, name):
+        """Of a theme in the gallery; the one in use shows what is being changed."""
+        if not mine:
+            return theme.THEMES[name]
+        look = self.config if name == self.config["my_theme"] else next((one["look"] for one in self.config["my_themes"] if one["name"] == name), self.config)
+        return theme.colors(look)
+
+    def _photo_of(self, mine, name):
+        look = self.config if name == self.config["my_theme"] else next((one["look"] for one in self.config["my_themes"] if one["name"] == name), {})
+        return look["image"] if mine and look and look["fill"] == "image" else ""
+
+    def _changed(self):
+        """Is this more than a theme of the gallery?"""
+        return any(self.config[key] != DEFAULTS[key] for key in LOOK if key != "theme")
+
+    def _choose_theme(self, mine, name):
+        if mine:
+            self.config.use_theme(name)
+        elif self.config["my_theme"]:
+            self.config.reset_look(name)  # what was changed belongs to the other theme
+        else:
+            self.config.change(theme=name, colors={})
+        self._again()
+
+    def _new_theme(self):
+        self.config.add_theme(_("theme_n").format(n=len(self.config["my_themes"]) + 1))
+        self._again(show_tools=True)
+
+    def _rename_theme(self, name):
+        if name.strip() != self.config["my_theme"]:
+            self.config.rename_theme(name)
+            self._again()
+
+    def _again(self, show_tools=False):
+        """Everything on this page belongs to the theme: it is written anew, at the same place, or where the tools begin."""
+        def build():
+            scrolled = self._stack.get_child_by_name("appearance")
+            at = scrolled.get_vadjustment().get_value()
+            scrolled.remove(scrolled.get_child())
+            content = self._appearance()
+            content.set_border_width(18)
+            scrolled.add(content)
+            content.show_all()
+            self._settle()
+
+            def place():
+                where = self._named.translate_coordinates(content, 0, 0) if show_tools else None
+                scrolled.get_vadjustment().set_value(where[1] - 12 if where else at)
+            self.app.later(80, place)
+        self.keyboard.restyle()
+        self._restyle()
+        self.app.later(0, build)
+
+    def _settle(self):
+        """What is only there at times."""
+        if self._editor_card:
+            self._editor_card.hide()
+            self._file.set_visible(self.config["fill"] == "image")
+        self._offer.set_visible(not self.config["my_theme"] and self._changed())
 
     def _choose_fill(self, fill):
         self._look(fill=fill)
-        self._fill_options()
+        self._file.set_visible(fill == "image")
         if fill == "image" and not self.config["image"]:
             self._choose_image()
 
-    def _fill_options(self):
-        self._file.set_visible(self.config["fill"] == "image")
-
     def _choose_image(self):
-        self.app.choose_file(_("image"), lambda path: self._look(image=path), pictures=True)
+        def chosen(path):
+            try:
+                path = store.keep_picture(path)
+            except (GLib.Error, OSError):
+                return  # not a picture after all
+            self._look(image=path, fill="image", **({"key_opacity": 55} if self.config["key_opacity"] == 100 else {}))  # keys that hide the photo are no use
+            self._again()
+        self.app.choose_file(_("image"), chosen, pictures=True)
 
     def _edit(self, part):
         self._part = part
@@ -342,11 +466,6 @@ class SettingsWindow(Gtk.Window):
         self._look(colors={**self.config["colors"], self._part: color})
         self._dots[self._part].queue_draw()
 
-    def _reset(self):
-        self.config.reset_look()
-        self.keyboard.place()
-        self.app.open_settings("appearance", fresh=True)
-
     def _draw_dot(self, area, cr, part):
         width, height = area.get_allocated_width(), area.get_allocated_height()
         theme.rounded(cr, 1.5, 1.5, width - 3, height - 3, 9)
@@ -357,19 +476,33 @@ class SettingsWindow(Gtk.Window):
         cr.stroke()
 
     @staticmethod
-    def _preview(colors):
-        area = Gtk.DrawingArea(width_request=104, height_request=52, halign=Gtk.Align.CENTER)
+    def _preview(colors, photo=lambda: ""):
+        """`colors()` is asked at each drawing: the theme may be changing."""
+        area, small = Gtk.DrawingArea(width_request=104, height_request=52, halign=Gtk.Align.CENTER), {}
+
+        def picture(path):
+            if path not in small:
+                try:
+                    whole = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 160, 160, True)
+                    share = max(104 / whole.get_width(), 52 / whole.get_height())
+                    small[path] = whole.scale_simple(max(104, round(whole.get_width() * share)), max(52, round(whole.get_height() * share)), GdkPixbuf.InterpType.BILINEAR)
+                except GLib.Error:
+                    small[path] = None
+            return small[path]
 
         def draw(_area, cr):
-            paint = {part: theme.rgb(value) for part, value in colors.items()}
+            paint = {part: theme.rgb(value) for part, value in colors().items()}
             theme.rounded(cr, 0, 0, 104, 52, 7)
             cr.set_source_rgb(*paint["background"])
+            behind = picture(photo()) if photo() else None
+            if behind:
+                Gdk.cairo_set_source_pixbuf(cr, behind, (104 - behind.get_width()) / 2, (52 - behind.get_height()) / 2)
             cr.fill()
             for row in range(3):
                 for column in range(6):
                     special = column in (0, 5) and row
                     theme.rounded(cr, 5 + column * 16, 5 + row * 14.5, 14, 12.5, 3)
-                    cr.set_source_rgb(*paint["accent" if (row, column) == (1, 5) else "special" if special else "key"])
+                    cr.set_source_rgba(*paint["accent" if (row, column) == (1, 5) else "special" if special else "key"], .6 if behind else 1)
                     cr.fill()
                     if not special:
                         cr.rectangle(10 + column * 16, 10.5 + row * 14.5, 4, 1.8)
@@ -531,10 +664,16 @@ class SettingsWindow(Gtk.Window):
         page.pack_start(card(label(_("joystick"), "heading"), label(_("joy_note"), "soft", wrap=True), start), False, False, 0)
 
         place = self._choice([(p, _("joy_" + p)) for p in gamepad.PLACES], config["joy_place"], lambda p: self.app.joystick.set_place(p) if self.app.joystick else config.change(joy_place=p))
+        sizes = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 40, 120, 1)
+        sizes.set_value(config["joy_size"] or (self.app.joystick.pad.natural * 100 if self.app.joystick else 70))
+        sizes.set_draw_value(False)
+        sizes.set_size_request(260, -1)
+        sizes.connect("value-changed", lambda s: change(joy_size=int(s.get_value())))
         page.pack_start(card(label(_("joy_look"), "heading"), place,
                              self._choice([("xbox", "A B X Y"), ("playstation", "✕ ○ □ △"), ("nintendo", "B A Y X")], config["joy_style"], lambda v: change(joy_style=v)),
                              line(_("joy_cross"), choice("joy_cross", ("disc", "arms"))),
                              line(_("opacity"), self._slider("joy_opacity", 10, 100, change)),
+                             line(_("joy_all"), sizes),
                              line(_("joy_fill"), self._slider("joy_fill", 0, 100, change)),
                              switch("joy_faces", "joy_faces"), self._joy_colors(change), switch("joy_shake", "joy_shake")), False, False, 0)
         page.pack_start(card(label(_("joy_sticks"), "heading"), choice("joy_stick", ("fixed", "floating")),

@@ -9,7 +9,7 @@ import time
 import cairo
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
-from . import gamepad, theme
+from . import gamepad, theme, xkb
 from .gamepad import COLUMN, MODES, OURS, STICK_DOES, STRIP, CROSS_DOES, Gamepad
 from .i18n import _
 from .keycodes import KEYS
@@ -26,8 +26,9 @@ TABS = {"pad": [f"pad:{n}" for n in ("A", "B", "X", "Y", "LB", "RB", "LT", "RT",
         "mouse": [f"mouse:{n}" for n in ("left", "right", "middle", "back", "forward", "wheel_up", "wheel_down")] + ["tux:keyboard"],
         "keys": [n for n in KEYS if n not in ("HENKAN", "KATAKANAHIRAGANA", "MUHENKAN", "HANGEUL", "HANJA", "YEN", "RO", "102ND", "COMPOSE")]}
 STYLE = """
-.joycard {{ background: {key}; border: 1px solid {line}; border-radius: 14px; }}
+.joycard {{ background: {key}; border: 2px solid {accent}; border-radius: 14px; }}
 popover .joycard {{ border: none; }}
+popover.joymenu {{ border: 2px solid {accent}; }}
 .joycard label {{ color: {text}; }}
 .joycard .title {{ font-weight: 700; }}
 .joycard button {{ background: {special}; color: {text}; border: 1px solid {line}; border-radius: 9px; box-shadow: none; text-shadow: none; min-height: 40px; min-width: 40px; padding: 0 10px; }}
@@ -82,7 +83,7 @@ class JoystickWindow(Gtk.Window):
         self.app, self.config = app, config
         self.pad = Gamepad(app.gamepad, app.mouse, app.device, config, app.later, self._ours)
         self.editing, self.chosen, self._undo, self._hand, self._popover, self._still = False, None, None, {}, None, 0
-        self._spinning, self._strength, self._jolt, self._shaking, self._top = 0, 0, (0, 0), False, 0
+        self._spinning, self._strength, self._jolt, self._shaking, self._top, self._asked = 0, 0, (0, 0), False, 0, 0
         self.layered = layer_shell_available()
         self.set_app_paintable(True)
         visual = self.get_screen().get_rgba_visual()
@@ -107,11 +108,18 @@ class JoystickWindow(Gtk.Window):
         self.area.add_events(mask.BUTTON_PRESS_MASK | mask.BUTTON_RELEASE_MASK | mask.TOUCH_MASK | mask.BUTTON1_MOTION_MASK)
         for signal, handler in (("draw", self._draw), ("button-press-event", self._mouse), ("button-release-event", self._mouse), ("motion-notify-event", self._mouse), ("touch-event", self._touch)):
             self.area.connect(signal, handler)
-        self.area.connect("size-allocate", lambda _a, size: (self.pad.place(size.width, size.height), self._shape()))
+        self.area.connect("size-allocate", lambda _a, size: self._sized(size.width, size.height))
         self._over.add(self.area)
         self.add(self._over)
         self.connect("delete-event", lambda *_a: self.close_pad() or True)
         self.connect("map", lambda *_a: self._shape())
+
+    def _sized(self, width, height):
+        display = self.get_display()
+        monitor = (display.get_monitor_at_window(self.get_window()) if self.get_window() else None) or display.get_primary_monitor() or display.get_monitor(0)
+        self.pad.suit(min(monitor.get_width_mm(), monitor.get_height_mm()))  # a turned screen may still give them as it was made
+        self.pad.place(width, height)
+        self._shape()
 
     # ---- opening and closing ---------------------------------------------------
 
@@ -160,14 +168,26 @@ class JoystickWindow(Gtk.Window):
         self.area.queue_draw()
 
     def save(self, name):
-        """The layout on the screen, for one game."""
-        self.config["joy_saved"][name] = {"place": self.config["joy_place"], "controls": [dict(c) for c in self.pad.controls]}
+        self.pad.save(name)
         self.config.change()
 
     def use(self, name):
-        one = self.config["joy_saved"][name]
-        self.config["joy_layouts"][one["place"]] = gamepad.clean(one["controls"])
-        self.set_place(one["place"])
+        self.app.arranger.restore()
+        self.pad.use(name)
+        self.config.change()
+        self._cover()
+        self.refresh()
+        self._arrange()
+
+    def resize_all(self, percent):
+        """Every control at once. The room of the game follows when the finger stops."""
+        self.config["joy_size"] = round(percent)
+        self.pad.place(*self.pad.size)
+        self._shape()
+        self.area.queue_draw()
+        self._asked += 1
+        asked = self._asked
+        self.app.later(500, lambda: asked == self._asked and (self.config.change(), self._arrange()))
 
     def set_place(self, place):
         self.pad.cancel()
@@ -180,14 +200,18 @@ class JoystickWindow(Gtk.Window):
     def _arrange(self):
         """Beside or below the game, instead of over it, if the desktop can do that."""
         def fit(tries=12):
-            (width, height), unit = self.pad.size, self.pad.unit
+            (width, height), unit = self.pad.size, self.pad.unit * self.pad.scale
             if width < 50 and tries:  # the window does not have its size yet
                 self.app.later(150, lambda: fit(tries - 1))
                 return
             room = {"sides": (COLUMN * unit, self._top, width - 2 * COLUMN * unit, height), "below": (0, self._top, width, height - STRIP * unit)}.get(self.config["joy_place"])
             if room and self.get_visible() and width >= 50:
-                self.app.arranger.fit(*(round(v) for v in room))
+                self.app.arranger.fit(*(round(v) for v in room), any_window=True)
+                self.area.queue_draw()
+        fit_again = (lambda: self.app.arranger.fitted or self.editing or fit())  # the game may still be opening
         self.app.later(350, fit)
+        for wait in (2500, 6000, 12000):
+            self.app.later(wait, fit_again)
 
     def _shape(self):
         """Where the fingers are felt: only on the controls, so that the rest of the screen still belongs to the game."""
@@ -283,6 +307,7 @@ class JoystickWindow(Gtk.Window):
         x, y, w, h = self.pad.boxes[index] if index is not None else (self.pad.size[0] / 2, 10, 10, 10)
         self._popover = popover = Gtk.Popover.new(self.area)
         popover.get_style_context().add_class("tuxkeys")
+        popover.get_style_context().add_class("joymenu")
         popover.set_pointing_to(_rectangle(x - w / 2, y - h / 2, w, h))
 
         def then(action):
@@ -292,9 +317,10 @@ class JoystickWindow(Gtk.Window):
             config["joy_opacity"] = int(value)
             self.area.queue_draw()
         column = _box(_choice([(p, _("joy_" + p)) for p in gamepad.PLACES], config["joy_place"], lambda p: then(lambda: self.set_place(p))()),
-                      _box(Gtk.Label(label=_("opacity"), xalign=0), _scale(10, 100, config["joy_opacity"], opacity), spacing=14),
-                      _box(_button(_("joy_edit"), then(self.begin_edit)), _button(_("joy_keyboard"), then(self.app.keyboard_for_game)), same=True),
-                      _box(_button(_("settings"), then(lambda: self.app.open_settings("joystick"))), _button(_("joy_close"), then(self.app.close_joystick)), same=True), vertical=True, spacing=10)
+                      self._slide(_("opacity"), _scale(10, 100, config["joy_opacity"], opacity)), self._slide(_("joy_all"), self._all_sizes()),
+                      _box(_button(_("joy_edit"), then(self.begin_edit)), _button(_("joy_layouts"), then(lambda: self.begin_edit(layouts=True))), same=True),
+                      _box(_button(_("joy_keyboard"), then(self.app.keyboard_for_game)), _button(_("settings"), then(self.app.settings_for_game)), same=True),
+                      _button(_("joy_close"), then(self.app.close_joystick)), vertical=True, spacing=10)
         column.set_border_width(14)
         context = column.get_style_context()
         context.add_class("joycard")
@@ -310,9 +336,21 @@ class JoystickWindow(Gtk.Window):
         self._shape()
         popover.popup()
 
+    @staticmethod
+    def _slide(text, scale):
+        label = Gtk.Label(label=text, xalign=0)
+        row = Gtk.Box(spacing=14)
+        row.pack_start(label, False, False, 0)
+        row.pack_end(scale, True, True, 0)
+        return row
+
+    def _all_sizes(self):
+        return _scale(40, 120, self.pad.scale * 100, self.resize_all)
+
     # ---- editing -----------------------------------------------------------------------
 
-    def begin_edit(self):
+    def begin_edit(self, layouts=False):
+        """`layouts` goes straight to the list of them, and closes after the choice."""
         if self.editing:
             return
         self.pad.cancel()
@@ -320,18 +358,24 @@ class JoystickWindow(Gtk.Window):
         self._card = Gtk.EventBox(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self._card.get_style_context().add_class("joycard")
         self._over.add_overlay(self._card)
-        self._show_tools()
+        self._quick = layouts
+        (self._show_layouts if layouts else self._show_tools)()
         self._shape()
         self.area.queue_draw()
 
     def end_edit(self, keep):
         if not keep:
+            self.app.arranger.restore()
             self._undo()
+        elif self.config["joy_active"]:
+            self.pad.save(self.config["joy_active"])  # what one changes in a layout with a name stays in it
         self.editing, self.chosen, self._undo = False, None, None
         self._over.remove(self._card)
         self._card = None
         self.config.change()
+        self._cover()
         self.refresh()
+        self._arrange()
 
     def _page(self, *rows):
         if self._card.get_child():
@@ -355,11 +399,12 @@ class JoystickWindow(Gtk.Window):
             button.set_sensitive(chosen is not None and not ours)
         rows = [self._title(self.describe(controls[chosen]) if chosen is not None else _("joy_edit_hint")), _box(*buttons)]
         if chosen is not None:
-            size = _scale(int(gamepad.SMALLEST * 1000), int(gamepad.LARGEST * 1000), controls[chosen]["size"] * 1000, lambda v: self._resize(v / 1000))
-            rows.append(_box(Gtk.Label(label=_("size"), xalign=0), size, spacing=14))
+            rows.append(self._slide(_("joy_this"), _scale(int(gamepad.SMALLEST * 1000), int(gamepad.LARGEST * 1000), controls[chosen]["size"] * 1000, lambda v: self._resize(v / 1000))))
+        rows.append(self._slide(_("joy_all"), self._all_sizes()))
         snap = Gtk.ToggleButton(label=_("joy_snap"), active=self.config["joy_snap"])
         snap.connect("toggled", lambda b: (self.config.update(joy_snap=b.get_active()), self.area.queue_draw()))
-        rows.append(_box(snap, _button(_("joy_reset"), self._reset), _button(_("cancel"), lambda: self.end_edit(False)), _button(_("joy_done"), lambda: self.end_edit(True), main=True)))
+        rows += [_box(_button(_("joy_layouts"), self._show_layouts), snap, _button(_("joy_reset"), self._reset)),
+                 _box(_button(_("cancel"), lambda: self.end_edit(False)), _button(_("joy_done"), lambda: self.end_edit(True), main=True), same=True)]
         self._page(*rows)
 
     def _resize(self, size):
@@ -383,6 +428,75 @@ class JoystickWindow(Gtk.Window):
         x, y, w, h = self.pad.boxes[index]
         self.pad.move(index, x + (w if x < self.pad.size[0] / 2 else -w), y)
         self._choose(index)
+
+    def _show_layouts(self):
+        """The one it came with and the ones with a name: a touch puts it on the screen."""
+        self.chosen, active, saved = None, self.config["joy_active"], self.config["joy_saved"]
+        column = _box(vertical=True, spacing=6)
+
+        def put(name):
+            self.app.arranger.restore()
+            if name:
+                self.use(name)
+            else:
+                self._reset()
+            if self._quick:
+                self.end_edit(True)
+            else:
+                self._show_layouts()
+        column.pack_start(_button(_("joy_original"), lambda: put(""), main=not active), False, False, 0)
+        for name in sorted(saved, key=str.casefold):
+            row, use = Gtk.Box(spacing=6), _button(name, lambda n=name: put(n), main=name == active)
+            use.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            row.pack_start(use, True, True, 0)
+            for text, action in ((_("joy_rename"), lambda n=name: self._show_name(n)), (_("remove"), lambda n=name: (self.pad.forget(n), self.config.change(), self._show_layouts()))):
+                row.pack_start(_button(text, action), False, False, 0)
+            column.pack_start(row, False, False, 0)
+        scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, max_content_height=int(self.pad.size[1] * .4), min_content_width=min(430, int(self.pad.size[0] * .42)))
+        scrolled.add(column)
+        self._page(self._title(_("joy_layouts_hint")), scrolled,
+                   _box(_button(_("joy_save_new"), lambda: self._show_name("")), _button(_("joy_done"), (lambda: self.end_edit(True)) if self._quick else self._show_tools, main=True), same=True))
+        self.area.queue_draw()
+
+    def _show_name(self, old):
+        """In the middle of a game no window can take the keyboard, so the card has a small one, in the layout in use."""
+        saved, count = self.config["joy_saved"], len(self.config["joy_saved"]) + 1
+        while not old and _("joy_layout_n").format(n=count) in saved:
+            count += 1
+        name, fresh, title = [old or _("joy_layout_n").format(n=count)], [True], self._title("")
+        keys, rows = xkb.labels(*self.app.window.layout) or {}, []
+        done = _button(_("joy_save"), lambda: finish(), main=True)
+
+        def show():
+            title.set_text(name[0] + "▏")
+            done.set_sensitive(bool(name[0].strip()))
+
+        def write(letter):  # the first letter replaces the name that was there
+            text = "" if fresh[0] else name[0]
+            fresh[0], name[0] = False, (text + (letter if text and text[-1] != " " else letter.upper()))[:24]
+            show()
+
+        def erase():
+            fresh[0], name[0] = False, "" if fresh[0] else name[0][:-1]
+            show()
+
+        def finish():
+            new = name[0].strip()
+            if old and new != old:
+                self.pad.rename(old, new)
+            elif not old:
+                self.pad.save(new)
+            self.config.change()
+            self._show_layouts()
+        for names in ("1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"):
+            row = Gtk.Box(spacing=3, homogeneous=True)
+            for key in names:
+                letter = keys[KEYS[key]][0].text if keys.get(KEYS[key]) and keys[KEYS[key]][0].text else key.lower()
+                row.pack_start(_button(letter.upper(), lambda v=letter: write(v)), True, True, 0)
+            rows.append(row)
+        rows[-1].pack_end(_button("⌫", erase), True, True, 0)
+        self._page(title, *rows, _box(_button(_("cancel"), self._show_layouts), _button("␣", lambda: write(" ")), done, same=True))
+        show()
 
     def _show_add(self):
         new = {"side": 0, "x": 0, "y": .30}
@@ -464,7 +578,7 @@ class JoystickWindow(Gtk.Window):
                 self._resize(size * self._apart() / max(1, apart))
             elif "corner" in hand:
                 bx, by = self.pad.boxes[self.chosen][:2]
-                self._resize(max(x - bx, y - by) * 2 / self.pad.unit)
+                self._resize(max(x - bx, y - by) * 2 / self.pad.unit / self.pad.scale)
             elif "grip" in hand:
                 self._redraw(self.chosen, 40)
                 self.pad.move(self.chosen, x + hand["grip"][0], y + hand["grip"][1], SNAP if self.config["joy_snap"] else 0)
@@ -521,10 +635,12 @@ class JoystickWindow(Gtk.Window):
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
         (width, height), unit, config = self.pad.size, self.pad.unit, self.config
-        beside = config["joy_place"] != "over"
-        if beside:
-            cr.set_source_rgb(*theme.rgb(theme.colors(config)["background"]))
-            for part in ((0, 0, COLUMN * unit, height), (width - COLUMN * unit, 0, COLUMN * unit, height)) if config["joy_place"] == "sides" else ((0, height - STRIP * unit, width, STRIP * unit),):
+        seen = 1 if self.editing else config["joy_opacity"] / 100
+        if config["joy_place"] != "over":
+            # a game that did not move shows through as much as the user wants; beside it there is less to see, so the panel is stronger
+            cr.set_source_rgba(*theme.rgb(theme.colors(config)["background"]), min(1, seen + .4) if self.app.arranger.fitted else seen)
+            column, strip = COLUMN * unit * self.pad.scale, STRIP * unit * self.pad.scale
+            for part in ((0, 0, column, height), (width - column, 0, column, height)) if config["joy_place"] == "sides" else ((0, height - strip, width, strip),):
                 cr.rectangle(*part)
             cr.fill()
         if self.editing and config["joy_snap"]:
@@ -532,7 +648,6 @@ class JoystickWindow(Gtk.Window):
         colors = {part: theme.rgb(config["joy_colors"].get(part, color)) for part, color in COLORS.items()}
         left, top, right, bottom = cr.clip_extents()
         cr.translate(*self._jolt)
-        seen = 1 if beside or self.editing else config["joy_opacity"] / 100
         for index, (control, (x, y, w, h)) in enumerate(zip(self.pad.controls, self.pad.boxes)):
             far = w if control["kind"] == "stick" else w * .7
             if x + far < left or x - far > right or y + far < top or y - far > bottom:

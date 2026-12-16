@@ -4,6 +4,8 @@
 |---|---|---|
 | Fedora KDE, Plasma 6.8 (Wayland) | 0.1.0 | Virtual machine, simulated touch: typing, accents, emoji, clipboard, split, floating and docking, adding a layout, settings |
 | Fedora Workstation, GNOME (Wayland) | 0.1.0 | Virtual machine, simulated touch: typing, suggestions, emoji, clipboard, split, floating and docking, settings |
+| Lenovo Legion Go, Bazzite 45, Plasma 6.8 (Wayland), desktop mode | 0.3.2 | The first real touch screen: keyboard, gamepad over Steam Big Picture, editing and settings, by a person. What they found is fixed in 0.3.3 |
+| Fedora KDE, Plasma 6.8 (Wayland) | 0.3.3 | Virtual machine: settings above the keyboard, ordinary windows beside and above the gamepad and back, named layouts, themes |
 | Fedora KDE, Plasma 6.8 (Wayland) | 0.3.0 | Virtual machine, simulated touch: gamepad over a full-screen window with several fingers at once, touches outside it reaching the window, at the sides and below, menu, editing, keyboard and back |
 | Fedora Workstation, GNOME 51 (Wayland) | 0.3.0 | The same; four fingers moving at once are not taken by the gestures of the desktop |
 | Sway 1.9 (Wayland) | 0.3.0 | The same, plus every button read by SDL 2.32 as an "Xbox 360 Controller", vibration, and 300 touches: none lost, median of 0.24 ms from touch to button |
@@ -15,7 +17,7 @@
 | Debian 12 and 13, Ubuntu 22.04 and 24.04 | 0.2.1 | Updating from an older package, and the copy in the home folder, in a clean container |
 | Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora 43 and 45, openSUSE Tumbleweed, Arch | 0.1.0 | Installing the package in a clean container, automatic tests, `tuxkeys doctor` |
 
-Not tried yet: a physical touch screen, a real game, Steam itself (with its quick menu), a handheld with its own controls, KWallet, updating on openSUSE and on immutable systems, Hyprland, COSMIC, SteamOS, Cinnamon. If you have one of them, please
+Not tried yet: a whole game, the quick menu of Steam, KWallet, updating on openSUSE and on immutable systems, Hyprland, COSMIC, SteamOS, Cinnamon. If you have one of them, please
 [tell us how it went](https://github.com/ramosbiro/tuxkeys/issues/new/choose).
 
 Known limits: login and lock screens belong to the desktop; SteamOS game mode (gamescope) does not accept panels from
