@@ -4,6 +4,9 @@
 |---|---|---|
 | Fedora KDE, Plasma 6.8 (Wayland) | 0.1.0 | Virtual machine, simulated touch: typing, accents, emoji, clipboard, split, floating and docking, adding a layout, settings |
 | Fedora Workstation, GNOME (Wayland) | 0.1.0 | Virtual machine, simulated touch: typing, suggestions, emoji, clipboard, split, floating and docking, settings |
+| Fedora KDE, Plasma 6.8 (Wayland) | 0.3.0 | Virtual machine, simulated touch: gamepad over a full-screen window with several fingers at once, touches outside it reaching the window, at the sides and below, menu, editing, keyboard and back |
+| Fedora Workstation, GNOME 51 (Wayland) | 0.3.0 | The same; four fingers moving at once are not taken by the gestures of the desktop |
+| Sway 1.9 (Wayland) | 0.3.0 | The same, plus every button read by SDL 2.32 as an "Xbox 360 Controller", vibration, and 300 touches: none lost, median of 0.24 ms from touch to button |
 | Fedora KDE, Plasma 6.8 (Wayland) | 0.2.1 | Virtual machine, simulated touch: touchpad, pinching, turning, gestures of four fingers, keyboard over a full-screen window, window placed above the keyboard and back |
 | Fedora Workstation, GNOME 51 (Wayland) | 0.2.1 | The same, with Ctrl and the wheel for the pinch; updating from an older package |
 | Sway 1.9 (Wayland) | 0.2.1 | Simulated touch: touchpad, macros, opacity, voice typing in English and Portuguese with recorded speech, accounts in GNOME Keyring |
@@ -12,7 +15,7 @@
 | Debian 12 and 13, Ubuntu 22.04 and 24.04 | 0.2.1 | Updating from an older package, and the copy in the home folder, in a clean container |
 | Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora 43 and 45, openSUSE Tumbleweed, Arch | 0.1.0 | Installing the package in a clean container, automatic tests, `tuxkeys doctor` |
 
-Not tried yet: a physical touch screen, a real game, KWallet, updating on openSUSE and on immutable systems, Hyprland, COSMIC, SteamOS, Cinnamon. If you have one of them, please
+Not tried yet: a physical touch screen, a real game, Steam itself (with its quick menu), a handheld with its own controls, KWallet, updating on openSUSE and on immutable systems, Hyprland, COSMIC, SteamOS, Cinnamon. If you have one of them, please
 [tell us how it went](https://github.com/ramosbiro/tuxkeys/issues/new/choose).
 
 Known limits: login and lock screens belong to the desktop; SteamOS game mode (gamescope) does not accept panels from

@@ -14,6 +14,7 @@ A maioria dos teclados na tela imita o celular: letras e pouco mais. O TuxKeys �
 - **Atalhos com um dedo.** Toque em Ctrl, depois em Shift, depois em T. Ou segure, como num teclado de verdade: ele aceita vários dedos.
 - **Gestos de celular.** Segure uma letra para ver os acentos, deslize na barra de espaço para mover o cursor.
 - **Modo jogo.** W A S D acesas, teclas que ficam presas enquanto você toca, troca de direção sem levantar o dedo e o jogo visível atrás do teclado dividido. Do toque à tecla em 0,27 ms (mediana de 800 toques simulados na nossa máquina de teste).
+- **Joystick na tela.** Analógicos, direcional, A B X Y, ombros e gatilhos por cima do jogo, nas laterais ou embaixo. Os jogos enxergam um controle de Xbox 360. Veja [abaixo](#o-joystick).
 - **Touchpad ao lado das teclas**, do lado que você quiser: clique por metade, arrastar, rolar, pinça, gestos de três e quatro dedos, rodinha entre os dois cliques e oito botões que seguram uma tecla ou tocam uma macro.
 - **Jogos em tela cheia.** O teclado fica por cima, com a transparência que você quiser, ou o jogo sobe e o teclado ocupa a parte de baixo.
 - **Ditado por voz, sem internet**, em 31 idiomas. Baixe a voz uma vez; daí em diante, o que você fala nunca sai do computador.
@@ -36,6 +37,20 @@ Baixe o pacote na [versão mais recente](https://github.com/ramosbiro/tuxkeys/re
 
 Abra o **TuxKeys** pelo menu. O mesmo ícone esconde. Para um atalho ou botão do aparelho, use `tuxkeys toggle`.
 
+## O joystick
+
+![O joystick por cima de um jogo](docs/shots/gamepad.webp)
+
+Abra o **TuxKeys Joystick** pelo menu, ou pelas ferramentas do teclado, antes do jogo. O botãozinho com dois controles deslizantes abre o menu dele.
+
+- **Editar controle** deixa todos os botões amarelos. Toque num deles e ele fica verde: arraste para onde quiser, puxe o canto ou use dois dedos para mudar o tamanho. Dá para duplicar, remover e adicionar botões, analógicos e direcionais.
+- **Alterar função** dá ao botão qualquer comando do joystick, do mouse ou do teclado, vários apertados juntos ou um depois do outro, como macro. Ele pode valer enquanto você segura, ligar e desligar, ou repetir.
+- Um analógico também pode mover o mouse ou apertar W A S D ou as setas, para jogos que não aceitam controle.
+- O toque que não cai num botão vai para o jogo.
+- Salve um layout para cada jogo; tudo entra no backup.
+
+Bom saber: num portátil que já tem controles, os jogos podem tratar este como jogador 2. O modo jogo da Steam (gamescope) mostra outros programas por cima, mas até a versão 3.17.1 não entrega os toques a eles; ali o joystick precisa de uma versão mais nova, e no modo desktop não há esse limite. As letras de PlayStation e Nintendo são só desenho: o jogo continua vendo um controle de Xbox.
+
 ## Toco na tecla e nada acontece
 
 Rode `tuxkeys doctor`. Se aparecer *no access to /dev/uinput*, saia da sessão e entre de novo depois de instalar. O TuxKeys digita criando um teclado virtual, e o pacote só libera isso para quem está usando aquele computador. Para sugerir palavras, acompanha só o que é digitado nas próprias teclas, na memória.
@@ -45,8 +60,6 @@ Ele usa a internet para duas coisas: uma vez por dia pergunta ao GitHub se há v
 ## Feito com
 
 Python 3, GTK 3, Cairo e Pango na janela e nas teclas; layer-shell do Wayland ou X11 para ficar por cima sem roubar o foco; libxkbcommon e a base XKB nos layouts; uinput do kernel para digitar; libinput, por um touchpad virtual, nos gestos; [Vosk](https://alphacephei.com/vosk/) para entender a fala; Secret Service nas contas; D-Bus e AT-SPI para conversar com o ambiente.
-
-A seguir: um controle de jogo na tela, reconhecido pelos jogos como um controle de verdade.
 
 ## Participar
 

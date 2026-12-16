@@ -14,6 +14,7 @@ Most on-screen keyboards copy a phone: letters, and little else. TuxKeys is a PC
 - **Shortcuts with one finger.** Touch Ctrl, then Shift, then T. Or hold them, as on a real keyboard: it is multitouch.
 - **Phone gestures.** Hold a letter for its accents, swipe the space bar to move the cursor.
 - **Game mode.** W A S D lit up, keys that stay down while you touch them, sliding between directions, and the game visible behind the split keyboard. From touch to key in 0.27 ms (median of 800 simulated touches on our test machine).
+- **A gamepad on the screen.** Sticks, directional pad, A B X Y, shoulders and triggers over the game, at its sides or below it. Games see an Xbox 360 controller. See [below](#the-gamepad).
 - **A touchpad beside the keys**, on either side: click by halves, drag, scroll, pinch, gestures of three and four fingers, a wheel between the two clicks, and eight buttons that can hold a key or play a macro.
 - **Games in full screen.** The keyboard stays above them, as transparent as you like, or the game moves up and the keyboard takes the room below.
 - **Voice typing, offline**, in 31 languages. Download a voice once; from then on, what you say never leaves the computer.
@@ -47,6 +48,20 @@ Open **TuxKeys** from the menu. The same icon hides it. For a shortcut or a hard
 | Dock a floating keyboard | Drag it against the bottom, the top, a side (split) or a low corner (one hand) |
 | Pin or remove a copy, pick a skin tone, save a favorite | Hold it |
 
+## The gamepad
+
+![The gamepad over a game](docs/shots/gamepad.webp)
+
+Open **TuxKeys Gamepad** from the menu, or the tools of the keyboard, before the game. The small button with two sliders opens its menu.
+
+- **Edit controls** turns every control yellow. Touch one and it turns green: drag it anywhere, pull its corner or use two fingers to resize it. Duplicate, remove, or add buttons, sticks and directional pads.
+- **Change function** gives a button any command of the gamepad, the mouse or the keyboard, several pressed together, or one after the other as a macro. It can stay pressed while you hold it, switch on and off, or repeat.
+- A stick can also move the mouse, or press W A S D or the arrows, for games without support for controllers.
+- The touch that does not land on a control goes to the game.
+- Save a layout for each game, and everything goes in the backup.
+
+Good to know: on a handheld with its own controls, games may take this one as player 2. Steam's game mode (gamescope) shows other programs over the game but, up to version 3.17.1, does not pass them the touches, so there the gamepad needs a newer one; desktop mode has no such limit. The PlayStation and Nintendo letters are only drawings: the game still sees an Xbox controller.
+
 ## Is my system supported?
 
 | Desktop | Window | Layout |
@@ -73,9 +88,9 @@ Translations, test reports and code are welcome: see [CONTRIBUTING.md](CONTRIBUT
 
 ## Made with
 
-Python 3, GTK 3, Cairo and Pango for the window and the keys; Wayland layer-shell or X11 to stay on top without taking the focus; libxkbcommon and the XKB database for the layouts; the kernel's uinput to type; libinput, through a virtual touchpad, for the gestures; [Vosk](https://alphacephei.com/vosk/) to understand speech; the Secret Service for the accounts; D-Bus and AT-SPI to talk to the desktop. No dependency outside what distributions already ship.
+Python 3, GTK 3, Cairo and Pango for the window and the keys; Wayland layer-shell or X11 to stay on top without taking the focus; libxkbcommon and the XKB database for the layouts; the kernel's uinput to type and to be a controller; libinput, through a virtual touchpad, for the gestures; [Vosk](https://alphacephei.com/vosk/) to understand speech; the Secret Service for the accounts; D-Bus and AT-SPI to talk to the desktop. No dependency outside what distributions already ship.
 
-Next: a gamepad on the screen, which games see as a real controller. See the [roadmap](docs/ROADMAP.md).
+See the [roadmap](docs/ROADMAP.md) for what comes next.
 
 TuxKeys is one of three siblings: [TuxVolt](https://github.com/ramosbiro/tuxvolt) controls the hardware, and [TuxGrip](https://github.com/ramosbiro/tuxgrip) sets up the built-in controllers of handhelds.
 

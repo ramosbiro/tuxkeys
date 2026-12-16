@@ -22,7 +22,8 @@ Description: full on-screen keyboard with every key and every layout
  TuxKeys is a complete keyboard for touch screens, handhelds, tablets and PCs.
  It has function keys, arrows, Ctrl, Super, Alt and AltGr, draws any layout of
  the XKB database and follows the one the desktop is using. It works on Wayland
- and X11.
+ and X11. It is also a touchpad and a gamepad on the screen, which games see
+ as a real controller.
 EOF
 for step in postinst postrm; do install -m755 packaging/reload.sh "$root/DEBIAN/$step"; done
 dpkg-deb --root-owner-group -Zxz --build "$root" "dist/tuxkeys_${version}_all.deb"

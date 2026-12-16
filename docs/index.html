@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TuxKeys: a full on-screen keyboard for Linux</title>
-<meta name="description" content="A complete on-screen keyboard for Linux: 600 layouts, word suggestions, emoji, clipboard history, touchpad, offline voice typing, split and game modes. Free and open source. Wayland and X11.">
+<meta name="description" content="A complete on-screen keyboard for Linux: 600 layouts, word suggestions, emoji, clipboard history, touchpad, on-screen gamepad, offline voice typing. Free and open source. Wayland and X11.">
 <link rel="canonical" href="https://ramosbiro.github.io/tuxkeys/">
 <meta property="og:title" content="TuxKeys: a full on-screen keyboard for Linux">
 <meta property="og:description" content="600 layouts, word suggestions, emoji, clipboard, split for two thumbs, game mode. Try it in the page.">
@@ -99,8 +99,17 @@
   <img src="shots/game.webp" width="1280" height="800" loading="lazy" alt="">
 </section>
 
-<section class="more">
+<section class="more" id="gamepad">
   <div class="pair">
+    <div class="stack"><img src="shots/gamepad.webp" width="1280" height="800" loading="lazy" alt=""><img src="shots/gamepad-edit.webp" width="1280" height="800" loading="lazy" alt=""></div>
+    <div>
+      <h2 data-pt="Um joystick na tela">A gamepad on the screen</h2>
+      <p data-pt="Analógicos, direcional, A B X Y, ombros e gatilhos por cima do jogo, nas laterais ou embaixo. Os jogos enxergam um controle de Xbox, como se estivesse ligado no cabo.">Sticks, directional pad, A B X Y, shoulders and triggers over the game, at its sides or below it. Games see an Xbox controller, as if it were plugged in.</p>
+      <h3 data-pt="Cada botão onde você quiser">Every button where you want it</h3>
+      <p data-pt="Toque e arraste, puxe o canto para mudar o tamanho, crie botões novos. Cada um faz o que você mandar: um comando do joystick, do mouse, do teclado ou uma sequência inteira. Salve um layout para cada jogo.">Touch and drag, pull a corner to resize, add new ones. Each does what you say: a command of the gamepad, the mouse or the keyboard, or a whole sequence. Save a layout for each game.</p>
+    </div>
+  </div>
+  <div class="pair flip">
     <img src="shots/touchpad.webp" width="1280" height="800" loading="lazy" alt="">
     <div>
       <h2 data-pt="Um touchpad ao lado das teclas">A touchpad beside the keys</h2>
@@ -126,7 +135,7 @@
     <div><dt>GTK 3, Cairo, Pango</dt><dd data-pt="janela, desenho das teclas e das letras">the window, and drawing keys and letters</dd></div>
     <div><dt>Wayland layer-shell, X11</dt><dd data-pt="para ficar acima das janelas sem roubar o foco">to stay above windows without taking the focus</dd></div>
     <div><dt>libxkbcommon, XKB</dt><dd data-pt="os cerca de 600 layouts, os mesmos do seu sistema">the 600 or so layouts, the same your system uses</dd></div>
-    <div><dt>uinput</dt><dd data-pt="um teclado virtual no kernel: funciona em qualquer programa">a virtual keyboard in the kernel: it works in any program</dd></div>
+    <div><dt>uinput</dt><dd data-pt="teclado, mouse e controle virtuais no kernel: funcionam em qualquer programa">a virtual keyboard, mouse and gamepad in the kernel: they work in any program</dd></div>
     <div><dt>Vosk</dt><dd data-pt="reconhece a fala, sem internet">understands speech, offline</dd></div>
     <div><dt>Secret Service</dt><dd data-pt="o cofre de senhas do próprio sistema">the keyring of the system itself</dd></div>
     <div><dt>D-Bus, AT-SPI</dt><dd data-pt="conversa com o ambiente e percebe campos de texto">talks to the desktop and notices text fields</dd></div>

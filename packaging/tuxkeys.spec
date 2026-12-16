@@ -30,7 +30,8 @@ Recommends:     (noto-coloremoji-fonts if openSUSE-release else google-noto-colo
 TuxKeys is a complete keyboard for touch screens, handhelds, tablets and PCs.
 It has function keys, arrows, Ctrl, Super, Alt and AltGr, draws any layout of
 the XKB database and follows the one the desktop is using. It works on Wayland
-and X11.
+and X11. It is also a touchpad and a gamepad on the screen, which games see
+as a real controller.
 
 %prep
 %setup -q

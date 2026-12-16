@@ -179,10 +179,13 @@ class JoystickWindow(Gtk.Window):
 
     def _arrange(self):
         """Beside or below the game, instead of over it, if the desktop can do that."""
-        def fit():
+        def fit(tries=12):
             (width, height), unit = self.pad.size, self.pad.unit
+            if width < 50 and tries:  # the window does not have its size yet
+                self.app.later(150, lambda: fit(tries - 1))
+                return
             room = {"sides": (COLUMN * unit, self._top, width - 2 * COLUMN * unit, height), "below": (0, self._top, width, height - STRIP * unit)}.get(self.config["joy_place"])
-            if room and self.get_visible() and width > 1:
+            if room and self.get_visible() and width >= 50:
                 self.app.arranger.fit(*(round(v) for v in room))
         self.app.later(350, fit)
 
