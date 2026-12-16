@@ -9,14 +9,16 @@ DEFAULTS = {
     "theme": "black", "colors": {}, "fill": "solid", "image": "", "opacity": 100, "key_opacity": 100,
     "corners": 17, "spacing": 3, "border": 1, "raised": False, "font": "Sans", "bold": False, "letter_size": 100,
     # keys
-    "emoji_row": True, "function_row": True, "show_shift": True, "show_altgr": True, "enlarge": False,
+    "emoji_row": True, "function_row": True, "show_shift": True, "show_altgr": True, "enlarge": False, "hold_accents": True, "swipe_space": True,
     # place
-    "height": 35, "full_width": True, "reserve_space": True, "position": None,
+    "place": "full",  # full, top, split, float, left or right; heights in % of the screen, float_shape is the width in % of the height
+    "height": 35, "float_height": 35, "float_shape": 245, "reserve_space": True, "position": None,
     # behavior
     "auto_show": None,  # None: only when the computer has a touch screen
-    "recent_emoji": [], "starts": 0, "donation_seen": False,
+    "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "starts": 0, "donation_seen": False,
+    "plasma_keyboard": None,  # what Plasma's own keyboard was set to before it was paused
 }
-LIMITS = {"opacity": (0, 100), "key_opacity": (10, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65)}
+LIMITS = {"opacity": (0, 100), "key_opacity": (10, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65), "float_height": (16, 65), "float_shape": (80, 400)}
 LOOK = ("theme", "colors", "fill", "image", "opacity", "key_opacity", "corners", "spacing", "border", "raised", "font", "bold", "letter_size")
 
 
@@ -26,11 +28,17 @@ class Config(dict):
         self.path = path or os.path.join(GLib.get_user_config_dir(), "tuxkeys", "config.json")
         try:
             with open(self.path, encoding="utf-8") as file:
-                saved = json.load(file)
-            # a hand-edited file may hold anything: keep only values of the right type
-            self.update({k: v for k, v in saved.items() if k in DEFAULTS and (DEFAULTS[k] is None or isinstance(v, type(DEFAULTS[k])))})
-        except (OSError, ValueError, AttributeError):
+                self.load(json.load(file))
+        except (OSError, ValueError):
             pass
+
+    def load(self, saved):
+        """A hand-edited file or a backup may hold anything: keep only values of the right type."""
+        if isinstance(saved, dict):
+            for key, value in saved.items():
+                default = DEFAULTS.get(key)
+                if key in DEFAULTS and (default is None or isinstance(value, type(default)) or type(default) is int and isinstance(value, float)):
+                    self[key] = value
         for key, (low, high) in LIMITS.items():
             self[key] = min(high, max(low, self[key]))
 
