@@ -1,11 +1,11 @@
 # Roadmap
 
-**0.2**
-- Touchpad beside the keys, on either side, with a wheel that turns, buttons for the thumb and programmable buttons.
-- Voice typing that works offline.
-- Accounts: e-mail and password from the system keyring, typed and never copied.
+**0.3: a gamepad on the screen**
+- Sticks that move and click, a directional pad in two styles, A B X Y, shoulders and triggers, over the game and on both sides of it, for the thumbs.
+- Seen by Steam and by games as a real controller.
+- Every button can be moved, resized and colored, with its own opacity.
 
-**0.3**
+**Later**
 - GIF search, off until you turn it on.
 - Typing by sliding from letter to letter.
 
