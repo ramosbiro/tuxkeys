@@ -52,6 +52,7 @@ make install DESTDIR=%{buildroot} PREFIX=/usr
 /usr/share/tuxkeys
 /usr/share/applications/*.desktop
 /usr/share/icons/hicolor/scalable/apps/*.svg
+/usr/share/icons/hicolor/symbolic/apps/*.svg
 /usr/share/metainfo/*.xml
 /usr/share/man/man1/tuxkeys.1*
 /usr/share/polkit-1/actions/io.github.ramosbiro.TuxKeys.policy

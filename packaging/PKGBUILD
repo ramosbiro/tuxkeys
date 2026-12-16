@@ -1,6 +1,6 @@
 # Maintainer: Leandro Ramos
 pkgname=tuxkeys
-pkgver=0.3.1
+pkgver=0.3.2
 pkgrel=1
 pkgdesc="Full on-screen keyboard with every key and every layout"
 arch=(any)

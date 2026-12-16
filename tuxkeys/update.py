@@ -21,6 +21,7 @@ from .fetch import Damaged, fetch
 RELEASES = "https://github.com/ramosbiro/tuxkeys/releases"
 OSTREE = "/run/ostree-booted"
 DAY, LARGEST = 86400, 40 << 20
+QUIET = 4                         # checks in a row, five seconds apart, with nothing of ours on the screen
 HERE = os.path.dirname(os.path.realpath(__file__))
 HELPER = os.path.join(os.path.dirname(HERE), "install-update")
 _NAMES = {"deb": r"tuxkeys_([0-9.]+)_all\.deb", "rpm": r"tuxkeys-([0-9.]+)-1\.noarch\.rpm", "home": r"tuxkeys-([0-9.]+)\.tar\.gz"}
@@ -103,50 +104,104 @@ def install(version):
 
 
 class Updater:
-    """`ready(version)` is called in the main loop when a package waits for the password, `restart()` when the new version is in place."""
+    """One state at a time, always changed in the main loop: None, looking, latest, ready, installing, failed or
+    other (somebody else updates this copy). `idle()` tells whether nothing of ours is on the screen: only then a
+    new version comes in by itself. `notify(version)` asks, `restart()` starts the new version."""
 
-    def __init__(self, config, ready, restart):
-        self.config, self._ready, self._restart, self._version, self._busy = config, ready, restart, None, False
+    def __init__(self, config, idle, notify, restart):
+        self.config, self._idle, self._notify, self._restart = config, idle, notify, restart
+        self.state, self.version, self.watch, self._content, self._quiet, self._waiting = None, None, None, None, 0, False
 
     def start(self):
         GLib.timeout_add_seconds(40, lambda: self.look() and False)
         GLib.timeout_add_seconds(3600, lambda: self.look() or True)
 
-    def look(self):
-        if self.config["updates"] and not self._busy and abs(time.time() - self.config["update_checked"]) > DAY:
-            self._busy = True
-            self.config.change(update_checked=int(time.time()))
-            threading.Thread(target=self._look, daemon=True).start()
+    def _set(self, state):
+        self.state = state
+        if self.watch:
+            self.watch()
+
+    def look(self, asked=False):
+        """Once a day, or when somebody touches the button."""
+        if self.state in ("looking", "installing") or self.version and not asked:
+            return
+        if asked or self.config["updates"] and abs(time.time() - self.config["update_checked"]) > DAY:
+            self._set("looking")
+            threading.Thread(target=lambda: GLib.idle_add(self._found, asked, *self._look()), daemon=True).start()
 
     def _look(self):
+        """In the background: (state, version, what to put in the home folder)."""
         try:
             kind = kind_of()
-            found = kind and newest(fetch(RELEASES + "/latest/download/SHA256SUMS", 1 << 16, "sha256", None).decode(), kind)
-            if found and numbers(found[0]) > numbers(__version__):
-                if kind == "home":
-                    replace_home(package(found[0], kind)[1], HERE)
-                    GLib.idle_add(lambda: self._restart() and False)
-                elif os.path.exists(HELPER):
-                    self._version = found[0]
-                    GLib.idle_add(lambda: self._ready(found[0]) and False)
-        except (OSError, ValueError, Damaged, tarfile.TarError):
-            pass  # no internet today: tomorrow, then
-        self._busy = False
+            if not kind or kind != "home" and not os.path.exists(HELPER):
+                return "other", None, None
+            found = newest(fetch(RELEASES + "/latest/download/SHA256SUMS", 1 << 16, "sha256", None).decode(), kind)
+            if not found:
+                return "failed", None, None
+            if numbers(found[0]) <= numbers(__version__):
+                return "latest", None, None
+            return "ready", found[0], package(found[0], kind)[1] if kind == "home" else None
+        except (OSError, ValueError, Damaged):
+            return "failed", None, None
+
+    def _found(self, asked, state, version, content):
+        self.version, self._content = version, content
+        if state == "failed":
+            self.config.change(update_checked=int(time.time()) - DAY + 3600)  # no internet now: again in an hour
+        elif state != "ready":
+            self.config.change(update_checked=int(time.time()))
+        self._set(state)
+        if state == "ready" and content and self.config["updates"] and not self._waiting:
+            self._waiting, self._quiet = True, 0
+            GLib.timeout_add_seconds(5, self._wait)
+        elif state == "ready" and not content and not asked:
+            self.config.change(update_checked=int(time.time()))  # asked once a day, not at each start
+            self._notify(version)
+
+    def _wait(self):
+        """Never in the middle of a game or of a sentence: after the keyboard and the gamepad have been closed for a while."""
+        self._waiting = self.state == "ready" and bool(self._content) and self.config["updates"]
+        if self._waiting:
+            self._quiet = self._quiet + 1 if self._idle() else 0
+            if self._quiet < QUIET:
+                return True
+            self._waiting = False
+            self.install()
+        return False
 
     def install(self):
-        """After the person agrees. The system shows its own dialog for the password."""
-        if not self._version or self._busy:
+        """For a package, the system shows its own dialog for the password."""
+        if self.state != "ready":
             return
-        self._busy = True
+        self._set("installing")
 
         def work():
             try:
-                worked = subprocess.run(["pkexec", HELPER, self._version], capture_output=True, check=False).returncode == 0
-            except OSError:
+                if self._content:
+                    replace_home(self._content, HERE)
+                    worked = True
+                else:
+                    worked = subprocess.run(["pkexec", HELPER, self.version], capture_output=True, check=False).returncode == 0
+            except (OSError, Damaged, tarfile.TarError):
                 worked = False
-            self._busy = False
-            if worked:
-                self._version = None
-                if not os.path.exists(OSTREE):  # there it comes with the next start of the computer
-                    GLib.idle_add(lambda: self._restart() and False)
+            GLib.idle_add(self._installed, worked)
         threading.Thread(target=work, daemon=True).start()
+
+    def _installed(self, worked):
+        home, self._content = bool(self._content), None
+        if not worked:
+            self._set("failed" if home else "ready")  # a password that was not given can be given later
+            self.version = None if home else self.version
+            return
+        self.version = None
+        self._set("latest")
+        if home or not os.path.exists(OSTREE):  # there it comes with the next start of the computer
+            self._restart()
+
+    def finish(self):
+        """The keyboard was never closed, but the session ends: the next start is already the new version."""
+        if self.state == "ready" and self._content and self.config["updates"]:
+            try:
+                replace_home(self._content, HERE)
+            except (OSError, Damaged, tarfile.TarError):
+                pass

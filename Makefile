@@ -26,6 +26,7 @@ install:
 	install -Dm644 data/$(ID).svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(ID).svg
 	install -Dm644 data/$(ID).Gamepad.desktop $(DESTDIR)$(DATADIR)/applications/$(ID).Gamepad.desktop
 	install -Dm644 data/$(ID).Gamepad.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(ID).Gamepad.svg
+	install -Dm644 data/$(ID).Gamepad-symbolic.svg $(DESTDIR)$(DATADIR)/icons/hicolor/symbolic/apps/$(ID).Gamepad-symbolic.svg
 	install -Dm644 data/$(ID).metainfo.xml $(DESTDIR)$(DATADIR)/metainfo/$(ID).metainfo.xml
 	install -Dm644 data/tuxkeys.1 $(DESTDIR)$(DATADIR)/man/man1/tuxkeys.1
 ifndef NO_SYSTEM
@@ -45,7 +46,7 @@ install-user:
 uninstall-user:
 	rm -rf $(HOME)/.local/share/tuxkeys
 	rm -f $(HOME)/.local/bin/tuxkeys $(HOME)/.local/share/applications/$(ID).desktop $(HOME)/.local/share/icons/hicolor/scalable/apps/$(ID).svg \
-	      $(HOME)/.local/share/applications/$(ID).Gamepad.desktop $(HOME)/.local/share/icons/hicolor/scalable/apps/$(ID).Gamepad.svg \
+	      $(HOME)/.local/share/applications/$(ID).Gamepad.desktop $(HOME)/.local/share/icons/hicolor/scalable/apps/$(ID).Gamepad.svg $(HOME)/.local/share/icons/hicolor/symbolic/apps/$(ID).Gamepad-symbolic.svg \
 	      $(HOME)/.local/share/metainfo/$(ID).metainfo.xml $(HOME)/.local/share/man/man1/tuxkeys.1 $(HOME)/.config/autostart/$(ID).desktop
 
 dist:

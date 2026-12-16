@@ -2,6 +2,14 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.2 (2026-12-16)
+
+- A new version never comes in while the keyboard or the gamepad is open: it waits until both are closed, or until the session ends.
+- Settings, About has a button to look for a new version now and install it.
+- Without internet, it looks again in an hour instead of the next day.
+- The icon of the gamepad just closes it, even when it was opened from the keyboard.
+- A plain icon of the gamepad for panels.
+
 ## 0.3.1 (2026-12-16)
 
 - The icon of the gamepad closes it on the second touch, without opening the keyboard.

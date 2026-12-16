@@ -182,7 +182,7 @@ class SettingsWindow(Gtk.Window):
         self._side = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
         self._side.get_style_context().add_class("side")
         self._names, self._recording = [], None
-        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("joystick", self._joystick), ("layouts", self._layouts), ("voice", self._voice), ("accounts", self._accounts), ("backup", self._backup), ("about", lambda: build_about(app, card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), label(_("update_note"), "soft", wrap=True))))):
+        for name, build in (("appearance", self._appearance), ("keys", self._keys), ("touchpad", self._touchpad), ("joystick", self._joystick), ("layouts", self._layouts), ("voice", self._voice), ("accounts", self._accounts), ("backup", self._backup), ("about", lambda: build_about(app, self._updates()))):
             scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             content = build()
             content.set_border_width(18)
@@ -625,6 +625,26 @@ class SettingsWindow(Gtk.Window):
                 row.pack_end(button, False, False, 0)
             self._saved.pack_start(row, False, False, 0)
         self._saved.show_all()
+
+    # ---- updates ---------------------------------------------------------
+
+    def _updates(self):
+        updater, act, told = self.app.updater, Gtk.Button(), label("", wrap=True)
+        row = box(14, True)
+        row.pack_start(act, False, False, 0)
+        row.pack_start(told, True, True, 0)
+
+        def show():
+            state = updater.state
+            act.set_label(_("update_install") if state == "ready" else _("update_look"))
+            act.set_sensitive(state not in ("looking", "installing"))
+            (act.get_style_context().add_class if state == "ready" else act.get_style_context().remove_class)("main")
+            told.set_text(_("update_" + state).format(version=updater.version) if state else "")
+        act.connect("clicked", lambda _b: updater.install() if updater.state == "ready" else updater.look(asked=True))
+        updater.watch = show
+        self.connect("destroy", lambda _w: setattr(updater, "watch", None))
+        show()
+        return card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), row, label(_("update_note"), "soft", wrap=True))
 
     # ---- voice -----------------------------------------------------------
 

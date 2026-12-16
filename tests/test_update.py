@@ -50,5 +50,52 @@ class UpdateTest(unittest.TestCase):
             self.assertEqual(update.install(wrong), 2)
 
 
+class WaitingTest(unittest.TestCase):
+    """The new version waits for the screen to be free."""
+
+    def setUp(self):
+        class Saved(dict):
+            def change(self, **values):
+                self.update(values)
+        self.free, self.log = False, []
+        self.updater = update.Updater(Saved(updates=True, update_checked=0), lambda: self.free, lambda v: self.log.append(("notify", v)), lambda: self.log.append("restart"))
+        self.updater.install = lambda: self.log.append("install")
+        self.timeout, update.GLib.timeout_add_seconds = update.GLib.timeout_add_seconds, lambda *_a: 0
+
+    def tearDown(self):
+        update.GLib.timeout_add_seconds = self.timeout
+
+    def test_waits_for_quiet(self):
+        self.updater._found(False, "ready", "9.0", b"new")
+        for _second in range(20):
+            self.assertTrue(self.updater._wait())
+        self.free = True
+        for _check in range(update.QUIET - 1):
+            self.assertTrue(self.updater._wait())
+        self.free = False  # opened again just before
+        self.assertTrue(self.updater._wait())
+        self.assertEqual(self.log, [])
+        self.free = True
+        while self.updater._wait():
+            pass
+        self.assertEqual(self.log, ["install"])
+
+    def test_switched_off_while_waiting(self):
+        self.updater._found(False, "ready", "9.0", b"new")
+        self.updater.config["updates"], self.free = False, True
+        self.assertFalse(self.updater._wait())
+        self.assertEqual(self.log, [])
+
+    def test_package_asks_once(self):
+        self.updater._found(False, "ready", "9.0", None)
+        self.assertEqual(self.log, [("notify", "9.0")])
+        self.assertGreater(self.updater.config["update_checked"], 0)
+
+    def test_no_internet_tries_again_in_an_hour(self):
+        self.updater._found(False, "failed", None, None)
+        left = self.updater.config["update_checked"] + update.DAY - update.time.time()
+        self.assertTrue(3500 < left <= 3600)
+
+
 if __name__ == "__main__":
     unittest.main()

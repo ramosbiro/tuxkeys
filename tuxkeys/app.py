@@ -163,7 +163,7 @@ class App(Gtk.Application):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda a, _p: (self.withdraw_notification("donate"), a.get_name() == "donate" and self.donate()))
             self.add_action(action)
-        self.updater = Updater(self.config, self._update_ready, self._restart)
+        self.updater = Updater(self.config, self._unused, self._update_ready, self._restart)
         install = Gio.SimpleAction.new("update", None)
         install.connect("activate", lambda _a, _p: (self.withdraw_notification("update"), self.updater.install()))
         self.add_action(install)
@@ -184,7 +184,10 @@ class App(Gtk.Application):
             self.show()
             self.open_settings()
         elif command == "gamepad":
-            (self.close_joystick if self.joystick and self.joystick.get_visible() else self.open_joystick)()
+            if self.joystick and self.joystick.get_visible():
+                self.close_joystick(back=False)
+            else:
+                self.open_joystick()
         elif "--background" not in words:
             self.show()
         return 0
@@ -212,12 +215,12 @@ class App(Gtk.Application):
         self.window.hide()
         self.joystick.open_pad()
 
-    def close_joystick(self):
-        """Back to the keyboard, if one came from there. From an icon, it just closes."""
+    def close_joystick(self, back=True):
+        """Back to the keyboard, if one came from there. From the icon, it just closes."""
         self.playing = False
         if self.joystick:
             self.joystick.close_pad()
-        if self._from_keyboard:
+        if back and self._from_keyboard:
             self.show()
 
     def keyboard_for_game(self):
@@ -242,6 +245,7 @@ class App(Gtk.Application):
             self.mouse.close()
             self.touchpad.close()
             self.device.close()
+            self.updater.finish()
         Gtk.Application.do_shutdown(self)
 
     # ---- opening by itself -----------------------------------------------
@@ -325,6 +329,10 @@ class App(Gtk.Application):
     def donate(self):
         self.open_link(self.WEBSITE + "#donate")
 
+    def _unused(self):
+        """Nothing on the screen, and nobody who only went to type something in the middle of a game."""
+        return not (self.window.get_visible() or self.playing or self.settings or self.joystick and self.joystick.get_visible())
+
     def _update_ready(self, version):
         notice = Gio.Notification.new(_("update_ready").format(version=version))
         notice.add_button(_("update_install"), "app.update")
@@ -333,7 +341,7 @@ class App(Gtk.Application):
 
     def _restart(self):
         """The new version takes over as soon as this one has put everything back."""
-        command = [sys.argv[0], *([] if self.window.get_visible() else ["--background"])]
+        command = [sys.argv[0], *(["gamepad"] if self.joystick and self.joystick.get_visible() else [] if self.window.get_visible() else ["--background"])]
         subprocess.Popen(["/bin/sh", "-c", 'sleep 1.5; exec "$@"', "tuxkeys", *command], start_new_session=True)
         self.quit()
 
@@ -352,7 +360,7 @@ class App(Gtk.Application):
 
 def doctor():
     """Everything a bug report needs."""
-    from . import geometry, xkb
+    from . import geometry, update, xkb
     from .window import layer_shell_available
     source = layouts.detect()
     found, current = source.read()
@@ -363,5 +371,6 @@ def doctor():
     print(f"typing       {'ready' if device.ready else 'NO ACCESS to /dev/uinput'}")
     print(f"layouts      {type(source).__name__}: " + ", ".join(("*" if i == current else "") + xkb.display_name(*p, language="en") for i, p in enumerate(found)))
     print(f"keyboard     {geometry.standard_for(found[current][0])}; {len(xkb.catalog())} layouts in the XKB database")
+    print(f"updates      {update.kind_of() or 'by whoever installed it'}")
     device.close()
     return 0 if device.ready else 1
