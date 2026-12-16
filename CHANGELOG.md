@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.0 (2026-12-16)
+
+- Touchpad beside the keys: clicks by halves, dragging, scrolling, pinching, gestures of three and four fingers, a wheel that keeps turning, fine aim, and eight buttons for keys or macros.
+- The keyboard can stay above full-screen games, with its own opacity, or the game can be placed above the keyboard.
+- Voice typing in 31 languages, recognized on the computer itself.
+- Accounts: logins and passwords from the keyring of the system, typed and never copied.
+- A color for the game mode alone.
+- TuxKeys keeps itself up to date. It asks GitHub once a day; Settings, About turns it off.
+- Long texts written by the keyboard itself, such as voice typing, no longer lose letters in slow programs.
+
 ## 0.1.0 (2026-12-16)
 
 First public version.

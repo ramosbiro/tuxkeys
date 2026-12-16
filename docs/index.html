@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TuxKeys: a full on-screen keyboard for Linux</title>
-<meta name="description" content="A complete on-screen keyboard for Linux: 600 layouts, word suggestions, emoji, clipboard history, split and game modes. Free, offline, open source. Wayland and X11.">
+<meta name="description" content="A complete on-screen keyboard for Linux: 600 layouts, word suggestions, emoji, clipboard history, touchpad, offline voice typing, split and game modes. Free and open source. Wayland and X11.">
 <link rel="canonical" href="https://ramosbiro.github.io/tuxkeys/">
 <meta property="og:title" content="TuxKeys: a full on-screen keyboard for Linux">
 <meta property="og:description" content="600 layouts, word suggestions, emoji, clipboard, split for two thumbs, game mode. Try it in the page.">
@@ -71,6 +71,15 @@
     </div>
   </div>
   <div class="pair flip">
+    <div class="stack"><img src="shots/voice.webp" width="1280" height="500" loading="lazy" alt=""><img src="shots/accounts.webp" width="1280" height="500" loading="lazy" alt=""></div>
+    <div>
+      <h2 data-pt="Fale, e ele digita">Speak, and it types</h2>
+      <p data-pt="Ditado em 31 idiomas, reconhecido no próprio computador. Baixe a voz uma vez; o que você fala nunca sai daqui.">Voice typing in 31 languages, recognized on the computer itself. Download a voice once; what you say never leaves it.</p>
+      <h3 data-pt="Logins num toque">Logins in one touch</h3>
+      <p data-pt="As contas ficam no cofre de senhas do seu sistema. O TuxKeys só digita: nunca copia, mostra nem põe no backup.">Accounts stay in the keyring of your system. TuxKeys only types them: it never copies, shows or backs them up.</p>
+    </div>
+  </div>
+  <div class="pair">
     <img src="shots/clipboard.webp" width="1280" height="800" loading="lazy" alt="">
     <div>
       <h2 data-pt="Tudo o que você copiou, guardado">Everything you copied, kept</h2>
@@ -90,6 +99,18 @@
   <img src="shots/game.webp" width="1280" height="800" loading="lazy" alt="">
 </section>
 
+<section class="more">
+  <div class="pair">
+    <img src="shots/touchpad.webp" width="1280" height="800" loading="lazy" alt="">
+    <div>
+      <h2 data-pt="Um touchpad ao lado das teclas">A touchpad beside the keys</h2>
+      <p data-pt="Clique por metade, arraste, role, faça pinça. A rodinha fica entre os dois cliques, como num mouse, e os oito botões em volta seguram uma tecla ou tocam uma macro sua.">Click by halves, drag, scroll, pinch. The wheel sits between the two clicks, like on a mouse, and the eight buttons around it hold a key or play a macro of yours.</p>
+      <h3 data-pt="Por cima do jogo, ou embaixo dele">Over the game, or below it</h3>
+      <p data-pt="O teclado fica por cima da tela cheia com a transparência que você escolher, deslizando o dedo. Ou o jogo sobe e ele ocupa o espaço de baixo.">The keyboard stays above full screen, as transparent as you want with a slide of the finger. Or the game moves up and it takes the room below.</p>
+    </div>
+  </div>
+</section>
+
 <section class="install" id="install">
   <h2 data-pt="Instale no seu sistema">Install it on your system</h2>
   <div class="tabs" role="tablist" id="tabs"></div>
@@ -106,9 +127,11 @@
     <div><dt>Wayland layer-shell, X11</dt><dd data-pt="para ficar acima das janelas sem roubar o foco">to stay above windows without taking the focus</dd></div>
     <div><dt>libxkbcommon, XKB</dt><dd data-pt="os cerca de 600 layouts, os mesmos do seu sistema">the 600 or so layouts, the same your system uses</dd></div>
     <div><dt>uinput</dt><dd data-pt="um teclado virtual no kernel: funciona em qualquer programa">a virtual keyboard in the kernel: it works in any program</dd></div>
+    <div><dt>Vosk</dt><dd data-pt="reconhece a fala, sem internet">understands speech, offline</dd></div>
+    <div><dt>Secret Service</dt><dd data-pt="o cofre de senhas do próprio sistema">the keyring of the system itself</dd></div>
     <div><dt>D-Bus, AT-SPI</dt><dd data-pt="conversa com o ambiente e percebe campos de texto">talks to the desktop and notices text fields</dd></div>
   </dl>
-  <p data-pt="Sem internet, sem rastreio e sem conta. O código está todo no GitHub, com licença GPL 3.0.">No internet, no tracking, no account. All the code is on GitHub under the GPL 3.0.</p>
+  <p data-pt="Sem rastreio e sem cadastro. Ele só usa a internet para ver se há versão nova e para baixar a voz que você pedir. O código está todo no GitHub, com licença GPL 3.0.">No tracking, no sign-up. It only goes online to look for a new version and to download a voice you ask for. All the code is on GitHub under the GPL 3.0.</p>
 </section>
 
 <section class="give" id="donate">

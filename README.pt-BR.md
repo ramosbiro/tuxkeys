@@ -14,6 +14,10 @@ A maioria dos teclados na tela imita o celular: letras e pouco mais. O TuxKeys �
 - **Atalhos com um dedo.** Toque em Ctrl, depois em Shift, depois em T. Ou segure, como num teclado de verdade: ele aceita vários dedos.
 - **Gestos de celular.** Segure uma letra para ver os acentos, deslize na barra de espaço para mover o cursor.
 - **Modo jogo.** W A S D acesas, teclas que ficam presas enquanto você toca, troca de direção sem levantar o dedo e o jogo visível atrás do teclado dividido. Do toque à tecla em 0,27 ms (mediana de 800 toques simulados na nossa máquina de teste).
+- **Touchpad ao lado das teclas**, do lado que você quiser: clique por metade, arrastar, rolar, pinça, gestos de três e quatro dedos, rodinha entre os dois cliques e oito botões que seguram uma tecla ou tocam uma macro.
+- **Jogos em tela cheia.** O teclado fica por cima, com a transparência que você quiser, ou o jogo sobe e o teclado ocupa a parte de baixo.
+- **Ditado por voz, sem internet**, em 31 idiomas. Baixe a voz uma vez; daí em diante, o que você fala nunca sai do computador.
+- **Contas.** Logins e senhas digitados com um toque, guardados no cofre do seu sistema, nunca copiados, mostrados ou postos no backup.
 - **Do seu jeito.** Doze temas, todas as cores, degradê ou foto, formatos e fontes. Um arquivo de backup traz tudo de volta.
 - **O formato certo.** ANSI, ISO, ABNT2 brasileiro, JIS japonês e KS coreano, com interface em 81 idiomas.
 
@@ -34,11 +38,15 @@ Abra o **TuxKeys** pelo menu. O mesmo ícone esconde. Para um atalho ou botão d
 
 ## Toco na tecla e nada acontece
 
-Rode `tuxkeys doctor`. Se aparecer *no access to /dev/uinput*, saia da sessão e entre de novo depois de instalar. O TuxKeys digita criando um teclado virtual, e o pacote só libera isso para quem está usando aquele computador. Ele nunca usa a internet. Para sugerir palavras, acompanha só o que é digitado nas próprias teclas, na memória.
+Rode `tuxkeys doctor`. Se aparecer *no access to /dev/uinput*, saia da sessão e entre de novo depois de instalar. O TuxKeys digita criando um teclado virtual, e o pacote só libera isso para quem está usando aquele computador. Para sugerir palavras, acompanha só o que é digitado nas próprias teclas, na memória.
+
+Ele usa a internet para duas coisas: uma vez por dia pergunta ao GitHub se há versão nova (dá para desligar em Configurações, Sobre) e baixa uma voz quando você pede. Nada sobre você é enviado.
 
 ## Feito com
 
-Python 3, GTK 3, Cairo e Pango na janela e nas teclas; layer-shell do Wayland ou X11 para ficar por cima sem roubar o foco; libxkbcommon e a base XKB nos layouts; uinput do kernel para digitar; D-Bus e AT-SPI para conversar com o ambiente.
+Python 3, GTK 3, Cairo e Pango na janela e nas teclas; layer-shell do Wayland ou X11 para ficar por cima sem roubar o foco; libxkbcommon e a base XKB nos layouts; uinput do kernel para digitar; libinput, por um touchpad virtual, nos gestos; [Vosk](https://alphacephei.com/vosk/) para entender a fala; Secret Service nas contas; D-Bus e AT-SPI para conversar com o ambiente.
+
+A seguir: um controle de jogo na tela, reconhecido pelos jogos como um controle de verdade.
 
 ## Participar
 

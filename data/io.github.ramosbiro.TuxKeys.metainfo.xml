@@ -18,6 +18,8 @@
     <ul>
       <li>Draws any of the hundreds of layouts your system knows and follows the one in use.</li>
       <li>Shortcuts with one finger: touch Ctrl, then Shift, then the letter.</li>
+      <li>A touchpad beside the keys, with gestures, a wheel and eight buttons of your own.</li>
+      <li>Voice typing on the computer itself, and accounts from the system keyring.</li>
       <li>Works on Wayland and X11, and can open when you touch a text field.</li>
     </ul>
   </description>
@@ -32,5 +34,5 @@
   </screenshots>
   <supports><control>touch</control><control>pointing</control></supports>
   <content_rating type="oars-1.1"/>
-  <releases><release version="0.1.0" date="2026-12-16"><description><p>First public version.</p></description></release></releases>
+  <releases><release version="0.2.0" date="2026-12-16"><description><p>Touchpad with gestures and macros, keyboard over full-screen games, offline voice typing, accounts from the keyring, and automatic updates.</p></description></release><release version="0.1.0" date="2026-12-16"><description><p>First public version.</p></description></release></releases>
 </component>
