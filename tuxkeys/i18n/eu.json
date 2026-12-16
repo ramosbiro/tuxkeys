@@ -235,7 +235,7 @@
  "update_latest": "Hau da bertsiorik berriena",
  "update_look": "Bilatu orain",
  "update_looking": "Bilatzen…",
- "update_note": "Egunean behin GitHubi galdetzen dio bertsio berririk dagoen. Zuri buruz ez da ezer bidaltzen. Bertsio berria teklatua eta gamepad-a itxita daudenean bakarrik sartzen da. Sistemak zure pasahitza eska dezake.",
+ "update_note": "Egunean zenbait aldiz GitHubi galdetzen dio bertsio berririk dagoen. Zuri buruz ez da ezer bidaltzen. Bertsio berria teklatua eta gamepad-a itxita daudenean bakarrik sartzen da. Sistemak zure pasahitza eska dezake.",
  "update_on": "Mantendu TuxKeys eguneratuta",
  "update_other": "Kopia hau instalatu duenak eguneratzen du",
  "update_ready": "TuxKeys {version} prest dago",

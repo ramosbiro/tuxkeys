@@ -235,7 +235,7 @@
  "update_latest": "Aquesta és la versió més nova",
  "update_look": "Cerca ara",
  "update_looking": "Cercant…",
- "update_note": "Un cop al dia pregunta a GitHub si hi ha una versió nova. No s’envia res sobre tu. La versió nova només entra quan el teclat i el gamepad estan tancats. El sistema et pot demanar la contrasenya.",
+ "update_note": "Unes quantes vegades al dia pregunta a GitHub si hi ha una versió nova. No s’envia res sobre tu. La versió nova només entra quan el teclat i el gamepad estan tancats. El sistema et pot demanar la contrasenya.",
  "update_on": "Mantén TuxKeys actualitzat",
  "update_other": "Aquesta còpia l’actualitza qui l’ha instal·lada",
  "update_ready": "TuxKeys {version} està a punt",

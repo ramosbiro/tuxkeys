@@ -80,7 +80,7 @@ To see the keyboard over a full-screen window, touch the pin, in the tools or in
 
 Run `tuxkeys doctor`. If it says *no access to /dev/uinput*, log out and back in after installing. TuxKeys types by creating a virtual input device, and the package lets only the person logged in at that computer do so. To suggest words it follows what you type on its own keys, in memory only.
 
-It uses the internet for two things: once a day it asks GitHub whether there is a new version (Settings, About turns that off), and it downloads a voice when you ask for one. Nothing about you is sent.
+It uses the internet for two things: a few times a day it asks GitHub whether there is a new version (Settings, About turns that off), and it downloads a voice when you ask for one. Nothing about you is sent.
 
 ## Contributing
 

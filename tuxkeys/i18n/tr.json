@@ -235,7 +235,7 @@
  "update_latest": "Bu en yeni sürüm",
  "update_look": "Şimdi ara",
  "update_looking": "Aranıyor…",
- "update_note": "Günde bir kez GitHub'a yeni sürüm olup olmadığını sorar. Hakkınızda hiçbir şey gönderilmez. Yeni sürüm yalnızca klavye ve gamepad kapalıyken girer. Sistem parolanızı isteyebilir.",
+ "update_note": "Günde birkaç kez GitHub'a yeni sürüm olup olmadığını sorar. Hakkınızda hiçbir şey gönderilmez. Yeni sürüm yalnızca klavye ve gamepad kapalıyken girer. Sistem parolanızı isteyebilir.",
  "update_on": "TuxKeys'i güncel tutun",
  "update_other": "Bu kopyayı onu yükleyen kişi günceller",
  "update_ready": "TuxKeys {version} hazır",

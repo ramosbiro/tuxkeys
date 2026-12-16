@@ -55,7 +55,7 @@ Bom saber: num portátil que já tem controles, os jogos podem tratar este como 
 
 Rode `tuxkeys doctor`. Se aparecer *no access to /dev/uinput*, saia da sessão e entre de novo depois de instalar. O TuxKeys digita criando um teclado virtual, e o pacote só libera isso para quem está usando aquele computador. Para sugerir palavras, acompanha só o que é digitado nas próprias teclas, na memória.
 
-Ele usa a internet para duas coisas: uma vez por dia pergunta ao GitHub se há versão nova (dá para desligar em Configurações, Sobre) e baixa uma voz quando você pede. Nada sobre você é enviado.
+Ele usa a internet para duas coisas: algumas vezes por dia pergunta ao GitHub se há versão nova (dá para desligar em Configurações, Sobre) e baixa uma voz quando você pede. Nada sobre você é enviado.
 
 ## Feito com
 

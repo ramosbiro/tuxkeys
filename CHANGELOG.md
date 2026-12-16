@@ -2,6 +2,15 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.4 (2026-12-16)
+
+- Updates can be seen: a bar shows the download with its percentage, and the Install button appears when it ends. While it looks or installs, the bar moves too.
+- It looks for a new version every few hours, not once a day.
+- After an update, a notification says which version you have.
+- Resizing a docked keyboard with a finger is steady: it used to flicker and grow on its own on some desktops.
+- The touchpad has a button next to the clipboard, to show and hide it with one touch.
+- The button that hides the keyboard is always there, in the small layouts too.
+
 ## 0.3.3 (2026-12-16)
 
 After the first tests on a real handheld:

@@ -235,7 +235,7 @@
  "update_latest": "Dyma’r fersiwn ddiweddaraf",
  "update_look": "Chwilio nawr",
  "update_looking": "Yn chwilio…",
- "update_note": "Unwaith y dydd, mae’n gofyn i GitHub a oes fersiwn newydd. Ni chaiff dim amdanoch ei anfon. Dim ond pan fydd y bysellfwrdd a’r gamepad ar gau y daw’r fersiwn newydd i mewn. Gall y system ofyn am eich cyfrinair.",
+ "update_note": "Ychydig o weithiau’r dydd, mae’n gofyn i GitHub a oes fersiwn newydd. Ni chaiff dim amdanoch ei anfon. Dim ond pan fydd y bysellfwrdd a’r gamepad ar gau y daw’r fersiwn newydd i mewn. Gall y system ofyn am eich cyfrinair.",
  "update_on": "Cadw TuxKeys yn gyfredol",
  "update_other": "Mae’r copi hwn yn cael ei ddiweddaru gan y sawl a’i gosododd",
  "update_ready": "Mae TuxKeys {version} yn barod",

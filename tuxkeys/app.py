@@ -168,6 +168,10 @@ class App(Gtk.Application):
         install.connect("activate", lambda _a, _p: (self.withdraw_notification("update"), self.updater.install()))
         self.add_action(install)
         self.updater.start()
+        if self.config["version"] != __version__:
+            if self.config["version"] or self.config["starts"]:  # not on the first day
+                GLib.timeout_add_seconds(2, self._updated)
+            self.config.change(version=__version__)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, self.quit)
         self.hold()
 
@@ -351,6 +355,12 @@ class App(Gtk.Application):
         notice.add_button(_("update_install"), "app.update")
         notice.set_default_action("app.update")
         self.send_notification("update", notice)
+
+    def _updated(self):
+        notice = Gio.Notification.new(f"TuxKeys {__version__}")
+        notice.set_body(_("update_latest"))
+        self.send_notification("updated", notice)
+        return False
 
     def _restart(self):
         """The new version takes over as soon as this one has put everything back."""

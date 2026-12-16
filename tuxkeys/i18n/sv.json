@@ -235,7 +235,7 @@
  "update_latest": "Detta är den senaste versionen",
  "update_look": "Sök nu",
  "update_looking": "Söker…",
- "update_note": "En gång om dagen frågar den GitHub om det finns en ny version. Inget om dig skickas. Den nya versionen kommer först in när tangentbordet och handkontrollen är stängda. Systemet kan be om ditt lösenord.",
+ "update_note": "Några gånger om dagen frågar den GitHub om det finns en ny version. Inget om dig skickas. Den nya versionen kommer först in när tangentbordet och handkontrollen är stängda. Systemet kan be om ditt lösenord.",
  "update_on": "Håll TuxKeys uppdaterat",
  "update_other": "Den här kopian uppdateras av den som installerade den",
  "update_ready": "TuxKeys {version} är redo",

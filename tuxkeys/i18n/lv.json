@@ -235,7 +235,7 @@
  "update_latest": "Šī ir jaunākā versija",
  "update_look": "Meklēt tagad",
  "update_looking": "Meklē…",
- "update_note": "Reizi dienā pajautā GitHub, vai ir jauna versija. Nekas par jums netiek sūtīts. Jaunā versija ieviešas tikai tad, kad tastatūra un spēļu panelis ir aizvērti. Sistēma var pieprasīt jūsu paroli.",
+ "update_note": "Dažas reizes dienā pajautā GitHub, vai ir jauna versija. Nekas par jums netiek sūtīts. Jaunā versija ieviešas tikai tad, kad tastatūra un spēļu panelis ir aizvērti. Sistēma var pieprasīt jūsu paroli.",
  "update_on": "Uzturēt TuxKeys atjauninātu",
  "update_other": "Šo kopiju atjaunina tas, kas to instalējis",
  "update_ready": "TuxKeys {version} ir gatavs",

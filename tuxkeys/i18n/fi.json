@@ -235,7 +235,7 @@
  "update_latest": "Tämä on uusin versio",
  "update_look": "Etsi nyt",
  "update_looking": "Etsitään…",
- "update_note": "Kerran päivässä se kysyy GitHubilta, onko uusi versio saatavilla. Sinusta ei lähetetä mitään. Uusi versio tulee käyttöön vasta, kun näppäimistö ja gamepad on suljettu. Järjestelmä voi pyytää salasanaasi.",
+ "update_note": "Muutaman kerran päivässä se kysyy GitHubilta, onko uusi versio saatavilla. Sinusta ei lähetetä mitään. Uusi versio tulee käyttöön vasta, kun näppäimistö ja gamepad on suljettu. Järjestelmä voi pyytää salasanaasi.",
  "update_on": "Pidä TuxKeys ajan tasalla",
  "update_other": "Tämän kopion päivittää se, joka sen asensi",
  "update_ready": "TuxKeys {version} on valmis",

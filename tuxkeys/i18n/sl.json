@@ -235,7 +235,7 @@
  "update_latest": "To je najnovejša različica",
  "update_look": "Poišči zdaj",
  "update_looking": "Iskanje …",
- "update_note": "Enkrat na dan vpraša GitHub, ali obstaja nova različica. O vas se ne pošlje nič. Nova različica pride šele, ko sta tipkovnica in igralni plošček zaprta. Sistem vas lahko vpraša za geslo.",
+ "update_note": "Nekajkrat na dan vpraša GitHub, ali obstaja nova različica. O vas se ne pošlje nič. Nova različica pride šele, ko sta tipkovnica in igralni plošček zaprta. Sistem vas lahko vpraša za geslo.",
  "update_on": "Ohranjaj TuxKeys posodobljen",
  "update_other": "To kopijo posodablja tisti, ki jo je namestil",
  "update_ready": "TuxKeys {version} je pripravljen",

@@ -1,4 +1,4 @@
-"""Keeps TuxKeys up to date: once a day it reads the checksums of the latest release, whose names tell the version.
+"""Keeps TuxKeys up to date: a few times a day it reads the checksums of the latest release, whose names tell the version.
 
 A package is installed by the package manager: data/install-update runs `install` as root once the person gave
 the password, and takes nothing from them but the version. A copy in the home folder is replaced in silence. Anything else, such as a git checkout or a distribution that packages it, is left alone.
@@ -20,8 +20,9 @@ from .fetch import Damaged, fetch
 
 RELEASES = "https://github.com/ramosbiro/tuxkeys/releases"
 OSTREE = "/run/ostree-booted"
-DAY, LARGEST = 86400, 40 << 20
+EVERY, LARGEST = 4 * 3600, 40 << 20
 QUIET = 4                         # checks in a row, five seconds apart, with nothing of ours on the screen
+PART = "downloaded "
 HERE = os.path.dirname(os.path.realpath(__file__))
 HELPER = os.path.join(os.path.dirname(HERE), "install-update")
 _NAMES = {"deb": r"tuxkeys_([0-9.]+)_all\.deb", "rpm": r"tuxkeys-([0-9.]+)-1\.noarch\.rpm", "home": r"tuxkeys-([0-9.]+)\.tar\.gz"}
@@ -72,23 +73,36 @@ def replace_home(content, folder):
     shutil.rmtree(old, ignore_errors=True)
 
 
-def package(version, kind):
+def share(progress):
+    """Turns pieces of a download into a number from 0 to 1, told once for each hundredth: (tell, sized) for fetch()."""
+    whole, had, told = [0], [0], [-1]
+
+    def tell(more):
+        had[0] += more
+        if whole[0] and int(100 * had[0] / whole[0]) != told[0]:
+            told[0] = min(100, int(100 * had[0] / whole[0]))
+            progress(told[0] / 100)
+    return tell, lambda size: whole.__setitem__(0, size)
+
+
+def package(version, kind, progress=lambda share: None):
     """The file of that release, whole and with the right sum: (name, content)."""
     found = newest(fetch(f"{RELEASES}/download/v{version}/SHA256SUMS", 1 << 16, "sha256", None).decode(), kind)
     if not found or found[0] != version:
         raise Damaged
-    return found[1], fetch(f"{RELEASES}/download/v{version}/{found[1]}", LARGEST, "sha256", found[2])
+    tell, sized = share(progress)
+    return found[1], fetch(f"{RELEASES}/download/v{version}/{found[1]}", LARGEST, "sha256", found[2], tell, sized=sized)
 
 
 def install(version):
-    """As root, in a folder nobody else can touch."""
+    """As root, in a folder nobody else can touch. The download is told in lines, for the bar in the window of whoever asked."""
     if not re.fullmatch(r"[0-9]+(\.[0-9]+){1,3}", version) or numbers(version) <= numbers(__version__):
         return 2
     kind = kind_of()
     if kind not in ("deb", "rpm"):
         return 2
     with tempfile.TemporaryDirectory(prefix="tuxkeys-") as folder:
-        name, content = package(version, kind)
+        name, content = package(version, kind, lambda part: print(f"{PART}{part:.2f}", flush=True))
         path = os.path.join(folder, name)
         with open(path, "wb") as file:
             file.write(content)
@@ -104,28 +118,28 @@ def install(version):
 
 
 class Updater:
-    """One state at a time, always changed in the main loop: None, looking, latest, ready, installing, failed or
-    other (somebody else updates this copy). `idle()` tells whether nothing of ours is on the screen: only then a
+    """One state at a time, always changed in the main loop: None, looking, downloading, latest, ready, installing, failed
+    or other (somebody else updates this copy). `progress` goes from 0 to 1 while something is downloaded, or is None. `idle()` tells whether nothing of ours is on the screen: only then a
     new version comes in by itself. `notify(version)` asks, `restart()` starts the new version."""
 
     def __init__(self, config, idle, notify, restart):
         self.config, self._idle, self._notify, self._restart = config, idle, notify, restart
-        self.state, self.version, self.watch, self._content, self._quiet, self._waiting = None, None, None, None, 0, False
+        self.state, self.version, self.progress, self.watch, self._content, self._quiet, self._waiting = None, None, None, None, None, 0, False
 
     def start(self):
         GLib.timeout_add_seconds(40, lambda: self.look() and False)
         GLib.timeout_add_seconds(3600, lambda: self.look() or True)
 
-    def _set(self, state):
-        self.state = state
+    def _set(self, state, progress=None, version=None):
+        self.state, self.progress, self.version = state, progress, version or self.version
         if self.watch:
             self.watch()
 
     def look(self, asked=False):
-        """Once a day, or when somebody touches the button."""
-        if self.state in ("looking", "installing") or self.version and not asked:
+        """Every few hours, or when somebody touches the button."""
+        if self.state in ("looking", "downloading", "installing") or self.version and not asked:
             return
-        if asked or self.config["updates"] and abs(time.time() - self.config["update_checked"]) > DAY:
+        if asked or self.config["updates"] and abs(time.time() - self.config["update_checked"]) > EVERY:
             self._set("looking")
             threading.Thread(target=lambda: GLib.idle_add(self._found, asked, *self._look()), daemon=True).start()
 
@@ -140,14 +154,21 @@ class Updater:
                 return "failed", None, None
             if numbers(found[0]) <= numbers(__version__):
                 return "latest", None, None
-            return "ready", found[0], package(found[0], kind)[1] if kind == "home" else None
+            if kind != "home":
+                return "ready", found[0], None
+            self._tell("downloading", 0, found[0])
+            return "ready", found[0], package(found[0], kind, lambda part: self._tell("downloading", part))[1]
         except (OSError, ValueError, Damaged):
             return "failed", None, None
+
+    def _tell(self, *what):
+        """From a thread to the main loop."""
+        GLib.idle_add(lambda: self._set(*what) and False)
 
     def _found(self, asked, state, version, content):
         self.version, self._content = version, content
         if state == "failed":
-            self.config.change(update_checked=int(time.time()) - DAY + 3600)  # no internet now: again in an hour
+            self.config.change(update_checked=int(time.time()) - EVERY + 3600)  # no internet now: again in an hour
         elif state != "ready":
             self.config.change(update_checked=int(time.time()))
         self._set(state)
@@ -155,7 +176,7 @@ class Updater:
             self._waiting, self._quiet = True, 0
             GLib.timeout_add_seconds(5, self._wait)
         elif state == "ready" and not content and not asked:
-            self.config.change(update_checked=int(time.time()))  # asked once a day, not at each start
+            self.config.change(update_checked=int(time.time()))  # asked every few hours, not at each start
             self._notify(version)
 
     def _wait(self):
@@ -181,7 +202,12 @@ class Updater:
                     replace_home(self._content, HERE)
                     worked = True
                 else:
-                    worked = subprocess.run(["pkexec", HELPER, self.version], capture_output=True, check=False).returncode == 0
+                    with subprocess.Popen(["pkexec", HELPER, self.version], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace") as helper:
+                        for line in helper.stdout:
+                            if re.fullmatch(PART + r"[01]\.\d\d", line.strip()):
+                                part = float(line[len(PART):])
+                                self._tell("installing", part if part < 1 else None)
+                    worked = helper.returncode == 0
             except (OSError, Damaged, tarfile.TarError):
                 worked = False
             GLib.idle_add(self._installed, worked)

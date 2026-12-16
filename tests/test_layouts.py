@@ -13,6 +13,12 @@ class LayoutTest(unittest.TestCase):
                     self.assertGreaterEqual(key.weight, 50)
                     self.assertTrue(key.kind == "action" or key.name in KEYS, key.name)
 
+    def test_every_keyboard_can_be_hidden(self):
+        standard = geometry.standard_for("br")
+        for rows in (geometry.rows(standard, True), geometry.rows(standard, False), geometry.small_rows(standard), geometry.game_rows(),
+                     geometry.phone_rows(str.isalpha), geometry.phone_rows(str.isalpha, symbols=True)):
+            self.assertIn("@hide", [key.name for row in rows for key in row])
+
     def test_small_keyboards_lose_no_letter(self):
         for layout in ("us", "br", "ru", "ara", "th", "in"):
             marks = xkb.labels(layout)

@@ -123,8 +123,8 @@ def phone_rows(is_letter, symbols=False):
         rows = [_char(*"1234567890"), _char(*letters[0]), _char(*letters[1]), [_mod("LEFTSHIFT", "⇧", 150)] + _char(*letters[2]) + [_func("BACKSPACE", "⌫", 150)]]
     widest = max(sum(key.weight for key in row) for row in rows)
     low = [name for name in ("COMMA", "DOT") if symbols or name not in letters[2]]
-    rows.append(_stretch([Key("@symbols", 140, "func", "ABC" if symbols else "?123"), Key("@layout", 100, "action", "layout")] + _char(*low[:1]) + [Key("SPACE", 0, "char", "")] + _char(*low[1:])
-                         + [Key("@size", 100, "action", "size"), _func("ENTER", "↵", 150)], widest, "SPACE"))
+    rows.append(_stretch([Key("@symbols", 130, "func", "ABC" if symbols else "?123"), Key("@layout", 100, "action", "layout")] + _char(*low[:1]) + [Key("SPACE", 0, "char", "")] + _char(*low[1:])
+                         + [Key("@size", 100, "action", "size"), Key("@hide", 100, "action", "hide"), _func("ENTER", "↵", 130)], widest, "SPACE"))
     return rows
 
 

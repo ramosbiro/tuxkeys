@@ -235,7 +235,7 @@
  "update_latest": "這已是最新版本",
  "update_look": "立即檢查",
  "update_looking": "正在檢查…",
- "update_note": "每天向 GitHub 詢問一次是否有新版本，不會傳送任何關於您的資訊。只有在鍵盤和手把關閉時，新版本才會生效。系統可能會要求輸入您的密碼。",
+ "update_note": "每天向 GitHub 詢問幾次是否有新版本，不會傳送任何關於您的資訊。只有在鍵盤和手把關閉時，新版本才會生效。系統可能會要求輸入您的密碼。",
  "update_on": "讓 TuxKeys 保持最新版本",
  "update_other": "此副本由安裝它的人負責更新",
  "update_ready": "TuxKeys {version} 已就緒",

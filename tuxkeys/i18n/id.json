@@ -235,7 +235,7 @@
  "update_latest": "Ini adalah versi terbaru",
  "update_look": "Cari sekarang",
  "update_looking": "Mencari…",
- "update_note": "Sekali sehari, aplikasi menanyakan ke GitHub apakah ada versi baru. Tidak ada data tentang Anda yang dikirim. Versi baru hanya masuk saat keyboard dan gamepad ditutup. Sistem mungkin meminta kata sandi Anda.",
+ "update_note": "Beberapa kali sehari, aplikasi menanyakan ke GitHub apakah ada versi baru. Tidak ada data tentang Anda yang dikirim. Versi baru hanya masuk saat keyboard dan gamepad ditutup. Sistem mungkin meminta kata sandi Anda.",
  "update_on": "Selalu perbarui TuxKeys",
  "update_other": "Salinan ini diperbarui oleh pihak yang memasangnya",
  "update_ready": "TuxKeys {version} siap",

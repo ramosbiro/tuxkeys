@@ -235,7 +235,7 @@
  "update_latest": "Das ist die neueste Version",
  "update_look": "Jetzt suchen",
  "update_looking": "Suche läuft…",
- "update_note": "Einmal am Tag fragt es bei GitHub nach, ob es eine neue Version gibt. Nichts über dich wird gesendet. Die neue Version kommt erst, wenn die Tastatur und das Gamepad geschlossen sind. Das System fragt eventuell nach deinem Passwort.",
+ "update_note": "Mehrmals am Tag fragt es bei GitHub nach, ob es eine neue Version gibt. Nichts über dich wird gesendet. Die neue Version kommt erst, wenn die Tastatur und das Gamepad geschlossen sind. Das System fragt eventuell nach deinem Passwort.",
  "update_on": "TuxKeys aktuell halten",
  "update_other": "Diese Kopie wird von dem aktualisiert, der sie installiert hat",
  "update_ready": "TuxKeys {version} ist bereit",

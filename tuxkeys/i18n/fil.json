@@ -235,7 +235,7 @@
  "update_latest": "Ito na ang pinakabagong bersyon",
  "update_look": "Maghanap ngayon",
  "update_looking": "Naghahanap…",
- "update_note": "Isang beses sa isang araw, nagtatanong ito sa GitHub kung may bagong bersyon. Walang ipinapadalang anuman tungkol sa iyo. Papasok lang ang bagong bersyon kapag nakasara ang keyboard at ang gamepad. Maaaring hingin ng system ang iyong password.",
+ "update_note": "Ilang beses sa isang araw, nagtatanong ito sa GitHub kung may bagong bersyon. Walang ipinapadalang anuman tungkol sa iyo. Papasok lang ang bagong bersyon kapag nakasara ang keyboard at ang gamepad. Maaaring hingin ng system ang iyong password.",
  "update_on": "Panatilihing napapanahon ang TuxKeys",
  "update_other": "Ang kopyang ito ay ina-update ng nag-install nito",
  "update_ready": "Handa na ang TuxKeys {version}",

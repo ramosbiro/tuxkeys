@@ -50,6 +50,22 @@ class UpdateTest(unittest.TestCase):
             self.assertEqual(update.install(wrong), 2)
 
 
+class ProgressTest(unittest.TestCase):
+    def test_tells_each_hundredth_once(self):
+        told = []
+        tell, sized = update.share(told.append)
+        sized(1000)
+        for _piece in range(100):
+            tell(10)
+        self.assertEqual(told, [n / 100 for n in range(1, 101)])
+
+    def test_silent_without_the_size(self):
+        told = []
+        tell, _sized = update.share(told.append)
+        tell(10)
+        self.assertEqual(told, [])
+
+
 class WaitingTest(unittest.TestCase):
     """The new version waits for the screen to be free."""
 
@@ -93,7 +109,7 @@ class WaitingTest(unittest.TestCase):
 
     def test_no_internet_tries_again_in_an_hour(self):
         self.updater._found(False, "failed", None, None)
-        left = self.updater.config["update_checked"] + update.DAY - update.time.time()
+        left = self.updater.config["update_checked"] + update.EVERY - update.time.time()
         self.assertTrue(3500 < left <= 3600)
 
 

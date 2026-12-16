@@ -46,6 +46,9 @@ window.tux.maximized .whole {{ border: 2px solid {accent}; border-top: none; }}
 .tux switch:checked {{ background: {accent}; }}
 .tux switch slider {{ border: none; box-shadow: none; background: #ffffff; min-width: 24px; min-height: 24px; }}
 .tux scale trough {{ background: {control}; border: none; min-height: 6px; }}
+.tux progressbar trough, .tux progressbar progress {{ border: none; min-height: 8px; border-radius: 4px; }}
+.tux progressbar trough {{ background: {control}; }}
+.tux progressbar progress {{ background: {accent}; }}
 .tux scale highlight {{ background: {accent}; border: none; }}
 .tux scale slider {{ background: #ffffff; border: none; box-shadow: 0 1px 4px rgba(0,0,0,.4); min-width: 20px; min-height: 20px; }}
 .tux row {{ border-radius: 8px; }}
@@ -772,18 +775,36 @@ class SettingsWindow(Gtk.Window):
         row = box(14, True)
         row.pack_start(act, False, False, 0)
         row.pack_start(told, True, True, 0)
+        bar, busy = Gtk.ProgressBar(), ("looking", "downloading", "installing")
+        bar.set_no_show_all(True)
+
+        def pulse():
+            """While nobody knows how long it takes, the bar goes from side to side."""
+            if updater.watch is not show or updater.state not in busy or updater.progress is not None:
+                moving[0] = False
+                return False
+            bar.pulse()
+            return True
+        moving = [False]
 
         def show():
-            state = updater.state
+            state, part = updater.state, updater.progress
+            bar.set_visible(state in busy or state == "ready")
+            if state == "ready" or part is not None:
+                bar.set_fraction(1 if state == "ready" else part)
+            elif state in busy and not moving[0]:
+                moving[0] = True
+                GLib.timeout_add(90, pulse)
             act.set_label(_("update_install") if state == "ready" else _("update_look"))
-            act.set_sensitive(state not in ("looking", "installing"))
+            act.set_sensitive(state not in busy)
             (act.get_style_context().add_class if state == "ready" else act.get_style_context().remove_class)("main")
-            told.set_text(_("update_" + state).format(version=updater.version) if state else "")
+            text = f"TuxKeys {updater.version}" if state == "downloading" else _("update_" + state).format(version=updater.version) if state else ""
+            told.set_text(text if part is None else f"{text}  {part:.0%}")
         act.connect("clicked", lambda _b: updater.install() if updater.state == "ready" else updater.look(asked=True))
         updater.watch = show
         self.connect("destroy", lambda _w: setattr(updater, "watch", None))
         show()
-        return card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), row, label(_("update_note"), "soft", wrap=True))
+        return card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), row, bar, label(_("update_note"), "soft", wrap=True))
 
     # ---- voice -----------------------------------------------------------
 

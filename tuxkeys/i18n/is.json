@@ -235,7 +235,7 @@
  "update_latest": "Þetta er nýjasta útgáfan",
  "update_look": "Leita núna",
  "update_looking": "Leita…",
- "update_note": "Einu sinni á dag spyr það GitHub hvort ný útgáfa sé til. Ekkert um þig er sent. Nýja útgáfan kemur aðeins inn þegar lyklaborðinu og leikjastýringunni hefur verið lokað. Kerfið gæti beðið um lykilorðið þitt.",
+ "update_note": "Nokkrum sinnum á dag spyr það GitHub hvort ný útgáfa sé til. Ekkert um þig er sent. Nýja útgáfan kemur aðeins inn þegar lyklaborðinu og leikjastýringunni hefur verið lokað. Kerfið gæti beðið um lykilorðið þitt.",
  "update_on": "Halda TuxKeys uppfærðu",
  "update_other": "Þetta eintak er uppfært af þeim sem setti það upp",
  "update_ready": "TuxKeys {version} er tilbúið",

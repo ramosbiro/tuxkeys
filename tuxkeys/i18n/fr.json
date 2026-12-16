@@ -235,7 +235,7 @@
  "update_latest": "C’est la version la plus récente",
  "update_look": "Chercher maintenant",
  "update_looking": "Recherche…",
- "update_note": "Une fois par jour, il demande à GitHub s’il existe une nouvelle version. Rien sur vous n’est envoyé. La nouvelle version n’entre que lorsque le clavier et la manette sont fermés. Le système peut vous demander votre mot de passe.",
+ "update_note": "Plusieurs fois par jour, il demande à GitHub s’il existe une nouvelle version. Rien sur vous n’est envoyé. La nouvelle version n’entre que lorsque le clavier et la manette sont fermés. Le système peut vous demander votre mot de passe.",
  "update_on": "Garder TuxKeys à jour",
  "update_other": "Cette copie est mise à jour par la personne qui l’a installée",
  "update_ready": "TuxKeys {version} est prêt",

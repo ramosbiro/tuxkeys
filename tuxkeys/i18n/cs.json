@@ -235,7 +235,7 @@
  "update_latest": "Toto je nejnovější verze",
  "update_look": "Hledat nyní",
  "update_looking": "Hledám…",
- "update_note": "Jednou denně se zeptá GitHubu, zda je k dispozici nová verze. Nic o vás se neodesílá. Nová verze se nainstaluje, jen když jsou klávesnice a gamepad zavřené. Systém může požádat o vaše heslo.",
+ "update_note": "Několikrát denně se zeptá GitHubu, zda je k dispozici nová verze. Nic o vás se neodesílá. Nová verze se nainstaluje, jen když jsou klávesnice a gamepad zavřené. Systém může požádat o vaše heslo.",
  "update_on": "Udržovat TuxKeys aktuální",
  "update_other": "Tuto kopii aktualizuje ten, kdo ji nainstaloval",
  "update_ready": "TuxKeys {version} je připraven",

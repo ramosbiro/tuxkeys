@@ -235,7 +235,7 @@
  "update_latest": "Đây là phiên bản mới nhất",
  "update_look": "Tìm ngay",
  "update_looking": "Đang tìm…",
- "update_note": "Mỗi ngày một lần, ứng dụng hỏi GitHub xem có phiên bản mới không. Không có gì về bạn được gửi đi. Phiên bản mới chỉ được áp dụng khi bàn phím và gamepad đã đóng. Hệ thống có thể yêu cầu mật khẩu của bạn.",
+ "update_note": "Mỗi ngày vài lần, ứng dụng hỏi GitHub xem có phiên bản mới không. Không có gì về bạn được gửi đi. Phiên bản mới chỉ được áp dụng khi bàn phím và gamepad đã đóng. Hệ thống có thể yêu cầu mật khẩu của bạn.",
  "update_on": "Luôn cập nhật TuxKeys",
  "update_other": "Bản sao này do người đã cài đặt nó cập nhật",
  "update_ready": "TuxKeys {version} đã sẵn sàng",

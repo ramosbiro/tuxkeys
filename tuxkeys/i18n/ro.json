@@ -235,7 +235,7 @@
  "update_latest": "Aceasta este cea mai nouă versiune",
  "update_look": "Caută acum",
  "update_looking": "Se caută…",
- "update_note": "O dată pe zi, întreabă GitHub dacă există o versiune nouă. Nimic despre tine nu este trimis. Versiunea nouă intră doar când tastatura și gamepadul sunt închise. Sistemul poate cere parola ta.",
+ "update_note": "De câteva ori pe zi, întreabă GitHub dacă există o versiune nouă. Nimic despre tine nu este trimis. Versiunea nouă intră doar când tastatura și gamepadul sunt închise. Sistemul poate cere parola ta.",
  "update_on": "Păstrează TuxKeys actualizat",
  "update_other": "Această copie este actualizată de cine a instalat-o",
  "update_ready": "TuxKeys {version} este gata",

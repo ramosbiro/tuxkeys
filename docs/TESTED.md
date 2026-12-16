@@ -5,6 +5,8 @@
 | Fedora KDE, Plasma 6.8 (Wayland) | 0.1.0 | Virtual machine, simulated touch: typing, accents, emoji, clipboard, split, floating and docking, adding a layout, settings |
 | Fedora Workstation, GNOME (Wayland) | 0.1.0 | Virtual machine, simulated touch: typing, suggestions, emoji, clipboard, split, floating and docking, settings |
 | Lenovo Legion Go, Bazzite 45, Plasma 6.8 (Wayland), desktop mode | 0.3.2 | The first real touch screen: keyboard, gamepad over Steam Big Picture, editing and settings, by a person. What they found is fixed in 0.3.3 |
+| Fedora KDE, Plasma 6.8 (Wayland) | 0.3.4 | Virtual machine, simulated touch: resizing a docked keyboard with the settings open, where 0.3.3 ran away to the largest size; the small floating layout |
+| Sway 1.9 (Wayland) | 0.3.4 | Updating from 0.3.3 with a slow connection: progress, Install, and the new version running; resizing |
 | Fedora KDE, Plasma 6.8 (Wayland) | 0.3.3 | Virtual machine: settings above the keyboard, ordinary windows beside and above the gamepad and back, named layouts, themes |
 | Fedora KDE, Plasma 6.8 (Wayland) | 0.3.0 | Virtual machine, simulated touch: gamepad over a full-screen window with several fingers at once, touches outside it reaching the window, at the sides and below, menu, editing, keyboard and back |
 | Fedora Workstation, GNOME 51 (Wayland) | 0.3.0 | The same; four fingers moving at once are not taken by the gestures of the desktop |
