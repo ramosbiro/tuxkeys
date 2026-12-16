@@ -82,7 +82,7 @@ class JoystickWindow(Gtk.Window):
         self.app, self.config = app, config
         self.pad = Gamepad(app.gamepad, app.mouse, app.device, config, app.later, self._ours)
         self.editing, self.chosen, self._undo, self._hand, self._popover, self._still = False, None, None, {}, None, 0
-        self._spinning, self._strength, self._jolt, self._shaking = 0, 0, (0, 0), False
+        self._spinning, self._strength, self._jolt, self._shaking, self._top = 0, 0, (0, 0), False, 0
         self.layered = layer_shell_available()
         self.set_app_paintable(True)
         visual = self.get_screen().get_rgba_visual()
@@ -119,15 +119,21 @@ class JoystickWindow(Gtk.Window):
         self.app.gamepad.connect()
         if any(c["kind"] == "stick" and c["does"] == "mouse" or c["kind"] == "button" and any(n.startswith("mouse:") for step in c["does"] for n in step) for c in self.pad.controls):
             self.app.mouse.connect()
-        if not self.layered:
-            display = self.get_display()
-            screen = (display.get_primary_monitor() or display.get_monitor(0)).get_geometry()
-            self.move(screen.x, screen.y)
-            self.set_size_request(screen.width, screen.height)
-            self.resize(screen.width, screen.height)
+        self._cover()
         self.restyle()
         self.show_all()
         self._arrange()
+
+    def _cover(self):
+        """Layer shell does it by itself. On X11, beside a window, the bars of the desktop are above us: we start below them."""
+        if not self.layered:
+            display = self.get_display()
+            monitor = display.get_primary_monitor() or display.get_monitor(0)
+            screen = monitor.get_geometry() if self.config["joy_place"] == "over" else monitor.get_workarea()
+            self._top = screen.y - monitor.get_geometry().y
+            self.move(screen.x, screen.y)
+            self.set_size_request(screen.width, screen.height)
+            self.resize(screen.width, screen.height)
 
     def close_pad(self):
         if self.editing:
@@ -167,15 +173,18 @@ class JoystickWindow(Gtk.Window):
         self.pad.cancel()
         self.app.arranger.restore()
         self.config.change(joy_place=place)
+        self._cover()
         self.refresh()
         self._arrange()
 
     def _arrange(self):
         """Beside or below the game, instead of over it, if the desktop can do that."""
-        width, height, unit = *self.pad.size, self.pad.unit
-        room = {"sides": (COLUMN * unit, 0, width - 2 * COLUMN * unit, height), "below": (0, 0, width, height - STRIP * unit)}.get(self.config["joy_place"])
-        if room:
-            self.app.later(300, lambda: self.get_visible() and width > 1 and self.app.arranger.fit(*(round(v) for v in room)))
+        def fit():
+            (width, height), unit = self.pad.size, self.pad.unit
+            room = {"sides": (COLUMN * unit, self._top, width - 2 * COLUMN * unit, height), "below": (0, self._top, width, height - STRIP * unit)}.get(self.config["joy_place"])
+            if room and self.get_visible() and width > 1:
+                self.app.arranger.fit(*(round(v) for v in room))
+        self.app.later(350, fit)
 
     def _shape(self):
         """Where the fingers are felt: only on the controls, so that the rest of the screen still belongs to the game."""

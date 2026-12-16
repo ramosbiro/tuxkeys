@@ -70,6 +70,7 @@ class Arranger:
             self._kwin(False, fitted)
         elif fitted:
             fitted.fullscreen()
+            fitted.get_display().sync()  # this may be the last thing that the program does
 
     @staticmethod
     def _run(*command):
