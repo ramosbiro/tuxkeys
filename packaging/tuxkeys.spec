@@ -18,6 +18,7 @@ Requires:       xkeyboard-config
 Recommends:     (typelib-1_0-GtkLayerShell-0_1 if openSUSE-release else gtk-layer-shell)
 Recommends:     setxkbmap
 Recommends:     wl-clipboard
+Recommends:     xclip
 Recommends:     (noto-coloremoji-fonts if openSUSE-release else google-noto-color-emoji-fonts)
 
 %global __python %{nil}

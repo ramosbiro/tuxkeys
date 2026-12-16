@@ -187,10 +187,11 @@ class KeyboardWindow(Gtk.Window):
         self.area.queue_draw()
 
     def _extent(self):
-        """Size of the keyboard itself, which is the window except when it floats on Wayland."""
-        if self.layered and self.floating:
-            return self._size
-        return self.area.get_allocated_width(), self.area.get_allocated_height()
+        """Size of the keyboard itself. The window may be larger: it covers the screen when floating
+        on Wayland, and X11 window managers do not always let a dock shrink."""
+        if self.layered and not self.floating:
+            return self.area.get_allocated_width(), self.area.get_allocated_height()
+        return self._size
 
     # ---- layout ----------------------------------------------------------
 
