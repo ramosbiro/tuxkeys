@@ -1,0 +1,22 @@
+# Maintainer: Leandro Ramos
+pkgname=tuxkeys
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Full on-screen keyboard with every key and every layout"
+arch=(any)
+url="https://ramosbiro.github.io/tuxkeys/"
+license=(GPL-3.0-or-later)
+depends=(python python-gobject python-cairo gtk3 libxkbcommon xkeyboard-config)
+optdepends=('gtk-layer-shell: panels on Wayland' 'at-spi2-core: open when a text field is touched' 'xorg-setxkbmap: follow the layout on X11' 'wl-clipboard: insert emoji on Wayland' 'noto-fonts-emoji: draw emoji')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/ramosbiro/tuxkeys/archive/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+
+check() {
+  cd "$pkgname-$pkgver"
+  make check PYTHON=python
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make install DESTDIR="$pkgdir" PREFIX=/usr
+}
