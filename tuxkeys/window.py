@@ -138,7 +138,7 @@ class KeyboardWindow(Gtk.Window):
     @property
     def _see_through(self):
         """Over other windows, they show behind the keys as much as the user wants."""
-        return self.config["ghost"] / 100 if not self.panel and (self.config["on_top"] or self.split and self.config["game"] and not self.config["fit"]) else 1
+        return self.config["ghost"] / 100 if not self.panel and (self.config["on_top"] or self.app.playing or self.split and self.config["game"] and not self.config["fit"]) else 1
 
     def set_on_top(self, active):
         self.app.arranger.restore()
@@ -197,7 +197,7 @@ class KeyboardWindow(Gtk.Window):
             self.app.mouse.connect()
             self.app.touchpad.connect()
         self.restyle()
-        covers = config["fit"] and self.app.arranger.exact or (config["on_top"] or config["game"]) and not config["fit"]
+        covers = config["fit"] and self.app.arranger.exact or (config["on_top"] or config["game"] or self.app.playing) and not config["fit"]
         screen, full, floating = self._monitor(), config["place"] in ("full", "top", "split"), self.floating
         height = screen.height * config["float_height" if floating else "height"] / 100
         width = screen.width if full else min(screen.width, round(height * (config["float_shape"] if floating else 245) / 100))

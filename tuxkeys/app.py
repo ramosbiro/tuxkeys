@@ -136,7 +136,7 @@ class App(Gtk.Application):
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
         super().__init__(application_id=APP_ID, flags=flags if unique else flags | Gio.ApplicationFlags.NON_UNIQUE)
         self.fixed_layout, self.window, self.device, self.mouse, self.touchpad, self.gamepad, self.settings = layout, None, None, None, None, None, None
-        self.joystick, self._playing = None, False  # the gamepad on the screen; it waits while its player types
+        self.joystick, self.playing = None, False  # the gamepad on the screen; it waits while its player types
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
@@ -206,13 +206,13 @@ class App(Gtk.Application):
         if not self.joystick:
             self.joystick = JoystickWindow(self, self.config)
         self.device.connect()
-        self._playing = False
+        self.playing = False
         self.window.hide()
         self.joystick.open_pad()
 
     def close_joystick(self):
         """Back to the keyboard, from where one can close everything."""
-        self._playing = False
+        self.playing = False
         if self.joystick:
             self.joystick.close_pad()
         self.show()
@@ -220,11 +220,11 @@ class App(Gtk.Application):
     def keyboard_for_game(self):
         """To type in the middle of a game. Hiding the keyboard brings the gamepad back."""
         self.joystick.close_pad()
+        self.playing = True  # the keyboard must be above the full screen
         self.show()
-        self._playing = True
 
     def keyboard_hidden(self):
-        if self._playing:
+        if self.playing:
             self.later(50, self.open_joystick)
 
     def do_shutdown(self):
