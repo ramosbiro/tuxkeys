@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ramosbiro.TuxKeys</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>TuxKeys</name>
+  <summary>A full on-screen keyboard, with every key and every layout</summary>
+  <summary xml:lang="pt">Teclado completo na tela, com todas as teclas e todos os layouts</summary>
+  <summary xml:lang="es">Teclado completo en pantalla, con todas las teclas y distribuciones</summary>
+  <summary xml:lang="fr">Un clavier complet à l’écran, avec toutes les touches et dispositions</summary>
+  <summary xml:lang="de">Vollständige Bildschirmtastatur mit allen Tasten und Belegungen</summary>
+  <summary xml:lang="it">Tastiera completa su schermo, con tutti i tasti e le disposizioni</summary>
+  <summary xml:lang="ru">Полная экранная клавиатура со всеми клавишами и раскладками</summary>
+  <summary xml:lang="ja">すべてのキーと配列を備えた完全なスクリーンキーボード</summary>
+  <summary xml:lang="zh_CN">完整的屏幕键盘，支持所有按键和布局</summary>
+  <description>
+    <p>TuxKeys is a complete keyboard for touch screens, handhelds, tablets and PCs: function keys, arrows, Ctrl, Super, Alt and AltGr included, not just letters.</p>
+    <ul>
+      <li>Draws any of the hundreds of layouts your system knows and follows the one in use.</li>
+      <li>Shortcuts with one finger: touch Ctrl, then Shift, then the letter.</li>
+      <li>Works on Wayland and X11, and can open when you touch a text field.</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.ramosbiro.TuxKeys.desktop</launchable>
+  <url type="homepage">https://ramosbiro.github.io/tuxkeys/</url>
+  <url type="bugtracker">https://github.com/ramosbiro/tuxkeys/issues</url>
+  <url type="vcs-browser">https://github.com/ramosbiro/tuxkeys</url>
+  <developer id="io.github.ramosbiro"><name>Leandro Ramos</name></developer>
+  <branding><color type="primary" scheme_preference="dark">#14275a</color><color type="primary" scheme_preference="light">#ffcb57</color></branding>
+  <screenshots>
+    <screenshot type="default"><image>https://ramosbiro.github.io/tuxkeys/shots/plasma.png</image><caption>The Brazilian layout, full width</caption></screenshot>
+  </screenshots>
+  <supports><control>touch</control><control>pointing</control></supports>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.1.0" date="2026-12-16"><description><p>First public version.</p></description></release></releases>
+</component>

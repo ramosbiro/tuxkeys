@@ -1,0 +1,46 @@
+.TH TUXKEYS 1 "2026-12-16" "TuxKeys 0.1.0" "User Commands"
+.SH NAME
+tuxkeys \- full on-screen keyboard
+.SH SYNOPSIS
+.B tuxkeys
+[\fBshow\fR|\fBhide\fR|\fBtoggle\fR|\fBsettings\fR|\fBquit\fR|\fBdoctor\fR]
+[\fB\-\-background\fR] [\fB\-\-layout\fR \fINAME\fR]
+.SH DESCRIPTION
+TuxKeys draws a complete keyboard on the screen and types through a virtual
+input device, so it works with every application.
+Only one keyboard runs per session; the commands below talk to it.
+.SH COMMANDS
+.TP
+.B show
+Show the keyboard (default).
+.TP
+.B hide
+Hide it and keep it ready.
+.TP
+.B toggle
+Show or hide. Bind this to a shortcut or a button.
+.TP
+.B settings
+Open the settings window.
+.TP
+.B quit
+Stop TuxKeys.
+.TP
+.B doctor
+Print what a bug report needs: desktop, permissions and layouts.
+.SH OPTIONS
+.TP
+.B \-\-background
+Start hidden.
+.TP
+.BI \-\-layout " NAME"
+Draw one layout, such as \fIbr\fR or \fIus:dvorak\fR, whatever the desktop uses.
+.SH FILES
+.TP
+.I ~/.config/tuxkeys/config.json
+Settings.
+.TP
+.I /usr/lib/udev/rules.d/60-tuxkeys.rules
+Grants the local user access to /dev/uinput.
+.SH REPORTING BUGS
+https://github.com/ramosbiro/tuxkeys/issues

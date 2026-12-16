@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=TuxKeys
+GenericName=On-Screen Keyboard
+GenericName[pt]=Teclado na tela
+GenericName[es]=Teclado en pantalla
+GenericName[fr]=Clavier visuel
+GenericName[de]=Bildschirmtastatur
+GenericName[it]=Tastiera su schermo
+GenericName[ru]=Экранная клавиатура
+GenericName[ja]=スクリーンキーボード
+GenericName[zh_CN]=屏幕键盘
+Comment=A full on-screen keyboard, with every key and every layout
+Comment[pt]=Teclado completo na tela, com todas as teclas e todos os layouts
+Comment[es]=Teclado completo en pantalla, con todas las teclas y distribuciones
+Comment[fr]=Un clavier complet à l’écran, avec toutes les touches et dispositions
+Comment[de]=Vollständige Bildschirmtastatur mit allen Tasten und Belegungen
+Comment[it]=Tastiera completa su schermo, con tutti i tasti e le disposizioni
+Comment[ru]=Полная экранная клавиатура со всеми клавишами и раскладками
+Comment[ja]=すべてのキーと配列を備えた完全なスクリーンキーボード
+Comment[zh_CN]=完整的屏幕键盘，支持所有按键和布局
+Exec=tuxkeys toggle
+Icon=io.github.ramosbiro.TuxKeys
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=keyboard;virtual;touch;osk;teclado;tela;toque;
+StartupNotify=false
