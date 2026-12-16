@@ -598,7 +598,7 @@ class KeyboardWindow(Gtk.Window):
                 self._wait(self._long_item, pointer)
         else:
             hit = self._key_at(x, y)
-            if not hit:
+            if not hit or not hit[4].name:  # a title or the name of an account
                 return
             key = hit[4]
             if self.config["game"] and not self.panel and not key.name.startswith("@"):
@@ -1037,7 +1037,7 @@ class KeyboardWindow(Gtk.Window):
     def toggle_voice(self):
         if self.listener.active:
             self.listener.stop()
-        elif not self.voice_code():
+        elif not voice.available() or not self.voice_code():
             self.app.open_settings("voice")
         else:
             self.typed, self.offers, self.heard, self._sentence, self._said = "", [], "", True, False
