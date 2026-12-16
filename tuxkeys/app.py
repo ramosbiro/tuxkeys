@@ -12,6 +12,7 @@ from .board import Board  # noqa: E402
 from .config import Config  # noqa: E402
 from .focus import FocusWatcher  # noqa: E402
 from .i18n import _  # noqa: E402
+from .rival import PlasmaKeyboard  # noqa: E402
 from .settings import SettingsWindow  # noqa: E402
 from .uinput import UInputError, VirtualKeyboard  # noqa: E402
 from .window import KeyboardWindow  # noqa: E402
@@ -73,13 +74,18 @@ class App(Gtk.Application):
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
+        Gtk.Settings.get_default().set_property("gtk-theme-name", "Adwaita")  # built into GTK: the same base everywhere
         self.config, self.device = Config(), Device()
         source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
         self.window = KeyboardWindow(self, Board(self.device), source, self.config)
         self.watcher = FocusWatcher(self._field_focused)
+        self.rival = PlasmaKeyboard(self.config)
+        self.rival.resume()  # in case the last run ended badly
         if self.auto_show:
             self.set_auto_show(True, remember=False)
-        GLib.timeout_add(700, self.window.refresh_layout)
+            self.rival.pause()
+        if not source.watch(self.window.refresh_layout):
+            GLib.timeout_add(700, self.window.refresh_layout)
         for name in ("donate", "donate-later"):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda a, _p: (self.withdraw_notification("donate"), a.get_name() == "donate" and self.donate()))
@@ -106,6 +112,7 @@ class App(Gtk.Application):
     def show(self):
         self.device.connect()
         if not self.window.get_visible():
+            self.rival.pause()
             self.window.refresh_emoji()
             self.window.place()
             self.window.show_all()
@@ -114,6 +121,8 @@ class App(Gtk.Application):
 
     def do_shutdown(self):
         if self.device:
+            self.window.clipboard.close()
+            self.rival.resume()
             self.device.close()
         Gtk.Application.do_shutdown(self)
 
@@ -157,6 +166,25 @@ class App(Gtk.Application):
         else:
             self.settings.open(page)
         self.settings.present()
+
+    def choose_file(self, title, chosen, pictures=False, save_as=None):
+        """The file dialog of the desktop; `chosen` gets the path."""
+        action, parent = Gtk.FileChooserAction.SAVE if save_as else Gtk.FileChooserAction.OPEN, self.settings
+        self._dialog = dialog = Gtk.FileChooserNative.new(title, parent, action, None, None)
+        if save_as:
+            dialog.set_current_name(save_as)
+            dialog.set_do_overwrite_confirmation(True)
+        if pictures:
+            only = Gtk.FileFilter()
+            only.add_mime_type("image/*")
+            dialog.set_filter(only)
+
+        def done(_dialog, response):
+            path, self._dialog = dialog.get_filename(), None
+            if response == Gtk.ResponseType.ACCEPT and path:
+                chosen(path)
+        dialog.connect("response", done)
+        dialog.show()
 
     def layouts_changed(self):
         if self.settings:
