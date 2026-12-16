@@ -1,0 +1,75 @@
+"""Physical keyboards: which keys exist and where. Every row is 1600 units wide."""
+from collections import namedtuple
+
+from .keycodes import KEYS
+
+# kind: char (legend from XKB), func (fixed legend), mod (latches), action (handled by the window)
+Key = namedtuple("Key", "name weight kind legend")
+
+# Countries whose standard keyboard has no extra key next to the left Shift
+ANSI = {"us", "ph", "in", "th", "tw", "cn", "vn", "my", "id", "kh", "la", "mm", "bd", "np", "lk", "pk", "bt", "mn", "ge", "am", "il", "ara", "eg", "ir", "iq", "af", "sy",
+        "et", "ng", "gh", "ke", "tz", "cm", "sn", "ml", "gn", "cd", "bw", "za", "nec_vndr/jp", "kr", "au", "nz", "ru", "ua", "by", "kz", "kg", "uz", "tj", "tm", "az", "mv", "epo", "brai", "trans", "apl", "latam_us"}
+
+
+def standard_for(layout):
+    """ABNT2 for Brazil, JIS for Japan, KS for Korea, ANSI or ISO elsewhere."""
+    return {"br": "abnt2", "jp": "jis", "kr": "ks"}.get(layout, "ansi" if layout in ANSI else "iso")
+
+
+def _char(*names, weight=100):
+    return [Key(n, weight, "char", "") for n in names]
+
+
+def _func(name, legend, weight=100):
+    return Key(name, weight, "func", legend)
+
+
+def _mod(name, legend, weight):
+    return Key(name, weight, "mod", legend)
+
+
+def _row_top():
+    return [_func("ESC", "Esc")] + [_func(f"F{i}", f"F{i}") for i in range(1, 13)] + [_func("HOME", "Home", 150), _func("END", "End", 150)]
+
+
+def _row_bottom(standard):
+    left = [_mod("LEFTCTRL", "Ctrl", 125), _mod("LEFTMETA", "❖", 125), _mod("LEFTALT", "Alt", 125), Key("@layout", 100, "action", "layout")]
+    space, altgr = [Key("SPACE", 0, "char", "")], _mod("RIGHTALT", "AltGr", 100)
+    if standard == "jis":
+        middle = [_func("MUHENKAN", "無変換", 80)] + space + [_func("HENKAN", "変換", 80), _func("KATAKANAHIRAGANA", "かな", 80), altgr._replace(weight=80)]
+    elif standard == "ks":
+        middle = [_func("HANJA", "한자", 80)] + space + [_func("HANGEUL", "한/영", 100), altgr._replace(weight=80)]
+    else:
+        middle = space + [altgr]
+    right = [Key(f"@{name}", 90, "action", name) for name in ("size", "settings", "hide")]
+    right += [_func("COMPOSE", "☰", 90), _func("LEFT", "←"), _func("DOWN", "↓"), _func("RIGHT", "→")]
+    row = left + middle + right
+    spare = 1600 - sum(k.weight for k in row)  # the space bar takes whatever is left
+    return [k._replace(weight=spare) if k.name == "SPACE" else k for k in row]
+
+
+def rows(standard):
+    backspace = Key("BACKSPACE", 200, "func", "⌫")
+    digits = ["GRAVE"] + list("1234567890") + ["MINUS", "EQUAL"]
+    extra = []
+    if standard == "jis":
+        extra, backspace = ["YEN"], backspace._replace(weight=100)
+    second = _char(*digits, *extra) + [backspace, _func("INSERT", "Ins")]
+    third = [_func("TAB", "Tab ⇥", 150)] + _char(*"QWERTYUIOP", "LEFTBRACE", "RIGHTBRACE") + _char("BACKSLASH", weight=150) + [_func("DELETE", "Del")]
+    fourth = [Key("CAPSLOCK", 175, "mod", "Caps")] + _char(*"ASDFGHJKL", "SEMICOLON", "APOSTROPHE") + [_func("ENTER", "Enter ↵", 225), _func("PAGEUP", "PgUp")]
+    letters = _char(*"ZXCVBNM", "COMMA", "DOT", "SLASH")
+    left, right, before, after = 225, 171, [], []
+    if standard in ("iso", "abnt2"):
+        before, left = _char("102ND"), 125
+    if standard in ("abnt2", "jis"):
+        after, right = _char("RO"), right - 100 if standard == "jis" else right
+    if standard == "abnt2":
+        left, right = 98, 98
+    used = sum(k.weight for k in letters + before + after) + left + 204
+    right = 1600 - used
+    fifth = [_mod("LEFTSHIFT", "⇧", left)] + before + letters + after + [_mod("RIGHTSHIFT", "⇧", right), _func("UP", "↑"), _func("PAGEDOWN", "PgDn", 104)]
+    return [_row_top(), second, third, fourth, fifth, _row_bottom(standard)]
+
+
+def code(key):
+    return KEYS.get(key.name)
