@@ -31,7 +31,8 @@ def _pairs(layouts, variants):
 
 class Source:
     """Fallback: the system-wide setting, which never changes while we run."""
-    can_switch = False
+    can_switch = False   # between the layouts in use
+    can_change = False   # which layouts are in use
 
     def read(self):
         text = _run("localectl", "status")
@@ -49,9 +50,17 @@ class Source:
     def switch(self, index):
         """Ask the desktop for another layout."""
 
+    def change(self, pairs):
+        """Ask the desktop to use these layouts, at most four: XKB has no room for more."""
+
+
+def _joined(pairs):
+    return ",".join(layout for layout, _variant in pairs), ",".join(variant for _layout, variant in pairs)
+
 
 class Plasma(Source):
     can_switch = True
+    can_change = bool(shutil.which("kwriteconfig6") or shutil.which("kwriteconfig5"))
     _where = ("org.kde.keyboard", "/Layouts", "org.kde.KeyboardLayouts")
 
     def __init__(self):
@@ -73,9 +82,15 @@ class Plasma(Source):
     def switch(self, index):
         self._call("setLayout", GLib.Variant("(u)", (index,)))
 
+    def change(self, pairs):
+        layouts, variants = _joined(pairs)
+        for key, value in (("LayoutList", layouts), ("VariantList", variants), ("DisplayNames", "," * (len(pairs) - 1)), ("Use", "true")):
+            _run(shutil.which("kwriteconfig6") or "kwriteconfig5", "--file", "kxkbrc", "--group", "Layout", "--key", key, "--", value)
+        self._bus.emit_signal(None, "/Layouts", "org.kde.keyboard", "reloadConfig", None)
+
 
 class Gnome(Source):
-    can_switch = True
+    can_switch = can_change = True
     _schema = "org.gnome.desktop.input-sources"
 
     def __init__(self):
@@ -100,9 +115,14 @@ class Gnome(Source):
         self._settings.set_value("mru-sources", GLib.Variant("a(ss)", recent))
         self._settings.set_value("sources", GLib.Variant("a(ss)", recent))  # the Shell activates the first one
 
+    def change(self, pairs):
+        others = [s for s in self._settings.get_value("sources").unpack() if s[0] != "xkb"]  # input methods stay
+        sources = [("xkb", "+".join(filter(None, pair))) for pair in pairs] + others
+        self._settings.set_value("sources", GLib.Variant("a(ss)", sources))
+
 
 class Sway(Source):
-    can_switch = True
+    can_switch = can_change = True
 
     def __init__(self):
         if not os.environ.get("SWAYSOCK") or not shutil.which("swaymsg"):
@@ -118,9 +138,13 @@ class Sway(Source):
     def switch(self, index):
         _run("swaymsg", "input", "type:keyboard", "xkb_switch_layout", str(index))
 
+    def change(self, pairs):
+        layouts, variants = _joined(pairs)
+        _run("swaymsg", f'input type:keyboard xkb_variant ""; input type:keyboard xkb_layout "{layouts}"; input type:keyboard xkb_variant "{variants}"')
+
 
 class Hyprland(Source):
-    can_switch = True
+    can_switch = can_change = True
 
     def __init__(self):
         if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or not shutil.which("hyprctl"):
@@ -137,9 +161,13 @@ class Hyprland(Source):
     def switch(self, index):
         _run("hyprctl", "switchxkblayout", "all", str(index))
 
+    def change(self, pairs):
+        layouts, variants = _joined(pairs)
+        _run("hyprctl", "--batch", f"keyword input:kb_variant ; keyword input:kb_layout {layouts} ; keyword input:kb_variant {variants}")
+
 
 class X11(Source):
-    can_switch = True
+    can_switch = can_change = True
 
     class _State(C.Structure):
         _fields_ = [("group", C.c_ubyte), ("locked_group", C.c_ubyte), ("base_group", C.c_ushort), ("latched_group", C.c_ushort), ("mods", C.c_ubyte * 12)]
@@ -165,6 +193,10 @@ class X11(Source):
     def switch(self, index):
         self._x.XkbLockGroup(self._display, 0x100, index)
         self._x.XFlush(self._display)
+
+    def change(self, pairs):
+        layouts, variants = _joined(pairs)
+        _run("setxkbmap", "-layout", layouts, "-variant", variants)
 
 
 def detect():
