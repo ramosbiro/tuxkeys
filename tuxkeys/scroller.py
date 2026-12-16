@@ -1,4 +1,4 @@
-"""A strip or grid of emoji that follows the finger and keeps gliding."""
+"""Strips and grids that follow the finger and keep gliding: emoji and copies."""
 import math
 import time
 
@@ -6,7 +6,9 @@ import cairo
 import gi
 
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GLib, Pango, PangoCairo  # noqa: E402
+
+from .theme import rounded  # noqa: E402
 
 SLOP = 12        # pixels before a touch becomes a drag
 FRICTION = 3.2   # per second
@@ -59,25 +61,24 @@ class Scroller:
     def __init__(self, vertical):
         self.vertical, self.items, self.offset = vertical, [], 0
         self.x = self.y = self.width = self.height = 0
-        self.cell, self.columns, self._speed, self._last, self._clock = 1, 1, 0, None, 0
+        self.cell, self.line, self.columns, self._speed, self._last, self._clock = 1, 1, 1, 0, None, 0
 
     def place(self, x, y, width, height, cell):
         self.x, self.y, self.width, self.height = x, y, width, height
         self.columns = max(1, int(width // cell)) if self.vertical else 1
-        self.cell = width / self.columns if self.vertical else cell
+        self.cell = self.line = width / self.columns if self.vertical else cell
         self._clamp()
 
-    def show(self, items, rewind=True):
+    def show(self, items):
         self.items = [item for item in items if drawable(item)]
-        if rewind:
-            self.offset = self._speed = 0
+        self.offset = self._speed = 0
 
     def contains(self, x, y):
         return self.x <= x < self.x + self.width and self.y <= y < self.y + self.height
 
     def _limit(self):
         if self.vertical:
-            return max(0, math.ceil(len(self.items) / self.columns) * self.cell - self.height)
+            return max(0, math.ceil(len(self.items) / self.columns) * self.line - self.height)
         return max(0, len(self.items) * self.cell - self.width)
 
     def _clamp(self):
@@ -87,7 +88,7 @@ class Scroller:
 
     def item_at(self, x, y):
         if self.vertical:
-            index = int((y - self.y + self.offset) // self.cell) * self.columns + min(self.columns - 1, int((x - self.x) // self.cell))
+            index = int((y - self.y + self.offset) // self.line) * self.columns + min(self.columns - 1, int((x - self.x) // self.cell))
         else:
             index = int((x - self.x + self.offset) // self.cell)
         return index if 0 <= index < len(self.items) else None
@@ -138,4 +139,122 @@ class Scroller:
                 cr.set_source_rgba(*highlight)
                 cr.fill()
             draw_emoji(cr, self.items[index], cx, cy, min(self.cell, row_height) * .60, scale)
+        cr.restore()
+
+
+class Cards(Scroller):
+    """Copies, as cards: the first lines of a text, or the picture."""
+
+    def __init__(self):
+        super().__init__(vertical=True)
+        self._thumbnails = {}
+
+    def place(self, x, y, width, height, cell):
+        super().place(x, y, width, height, max(230, width / 5))
+        self.line = cell * 1.9
+        self._clamp()
+
+    def show(self, items):
+        self.items = list(items)
+        self._thumbnails = {key: value for key, value in self._thumbnails.items() if any(key == id(item) for item in items)}
+        self._clamp()
+
+    def _thumbnail(self, item, width, height, load):
+        if id(item) not in self._thumbnails:
+            image = load(item[1])
+            if image:
+                ratio = min(width / image.get_width(), height / image.get_height(), 1)
+                image = image.scale_simple(max(1, int(image.get_width() * ratio)), max(1, int(image.get_height() * ratio)), 2)
+            self._thumbnails[id(item)] = image
+        return self._thumbnails[id(item)]
+
+    def paint(self, cr, pressed, colors, style, pinned, load):
+        """`style`: font description, corner radius, border width."""
+        font, radius, border = style
+        cr.save()
+        cr.rectangle(self.x, self.y, self.width, self.height)
+        cr.clip()
+        for index, item in enumerate(self.items):
+            row, column = divmod(index, self.columns)
+            x, y = self.x + column * self.cell + 3, self.y + row * self.line - self.offset + 3
+            w, h = self.cell - 6, self.line - 6
+            if y + h < self.y or y > self.y + self.height:
+                continue
+            cr.save()
+            rounded(cr, x, y, w, h, radius)
+            cr.set_source_rgb(*colors["key"])
+            cr.fill_preserve()
+            if index == pressed:
+                cr.set_source_rgba(*colors["accent"], .34)
+                cr.fill_preserve()
+            fixed = index < pinned
+            if border or fixed:
+                cr.set_source_rgb(*colors["accent" if fixed else "line"])
+                cr.set_line_width(2 if fixed else border)
+                cr.stroke_preserve()
+            cr.clip()
+            if item[0].startswith("image"):
+                image = self._thumbnail(item, w - 12, h - 12, load)
+                if image:
+                    Gdk.cairo_set_source_pixbuf(cr, image, x + (w - image.get_width()) / 2, y + (h - image.get_height()) / 2)
+                    cr.paint()
+            else:
+                layout = PangoCairo.create_layout(cr)
+                layout.set_font_description(font)
+                layout.set_text(item[1][:600].decode(errors="replace").strip(), -1)
+                layout.set_width(int((w - 20) * Pango.SCALE))
+                layout.set_height(int((h - 16) * Pango.SCALE))
+                layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+                layout.set_ellipsize(Pango.EllipsizeMode.END)
+                cr.move_to(x + 10, y + 8)
+                cr.set_source_rgb(*colors["text"])
+                PangoCairo.show_layout(cr, layout)
+            cr.restore()
+        cr.restore()
+
+
+class Stickers(Scroller):
+    """The user's own pictures and GIFs, after a cell that adds one. Items are paths; None is that cell."""
+
+    def __init__(self):
+        super().__init__(vertical=True)
+        self._images = {}
+
+    def place(self, x, y, width, height, cell):
+        super().place(x, y, width, height, max(84, cell * 1.9))
+
+    def show(self, items):
+        self.items, self.offset = [None, *items], 0
+
+    def paint(self, cr, pressed, colors, radius):
+        cr.save()
+        cr.rectangle(self.x, self.y, self.width, self.height)
+        cr.clip()
+        for index, path in enumerate(self.items):
+            row, column = divmod(index, self.columns)
+            x, y, side = self.x + column * self.cell + 3, self.y + row * self.line - self.offset + 3, self.cell - 6
+            if y + side < self.y or y > self.y + self.height:
+                continue
+            if path is None or index == pressed:
+                rounded(cr, x, y, side, side, radius)
+                cr.set_source_rgb(*colors["key" if path is None else "special"])
+                cr.fill()
+            if path is None:
+                cr.set_source_rgb(*colors["accent"])
+                cr.set_line_width(max(2, side * .05))
+                for dx, dy in ((.18, 0), (0, .18)):
+                    cr.move_to(x + side * (.5 - dx), y + side * (.5 - dy))
+                    cr.line_to(x + side * (.5 + dx), y + side * (.5 + dy))
+                cr.stroke()
+                continue
+            key = path, int(side)
+            if key not in self._images:
+                try:
+                    self._images[key] = GdkPixbuf.Pixbuf.new_from_file_at_size(path, int(side) - 8, int(side) - 8)
+                except GLib.Error:
+                    self._images[key] = None
+            image = self._images[key]
+            if image:
+                Gdk.cairo_set_source_pixbuf(cr, image, x + (side - image.get_width()) / 2, y + (side - image.get_height()) / 2)
+                cr.paint()
         cr.restore()

@@ -25,6 +25,11 @@ class Board:
         held = [m for m, _ in self._held.values()]
         return [m for m in MODIFIERS if m in self.latched or m in held]
 
+    @property
+    def applied(self):
+        """Modifiers physically down, serving the key being touched."""
+        return list(self._down)
+
     def is_pressed(self, name):
         return name in self._active.values() or self.canonical(name) in [m for m, _ in self._held.values()]
 
@@ -45,6 +50,14 @@ class Board:
         self.device.press(KEYS[name])
         self._active[pointer] = name
         self.latched = []       # one shot: they served this key
+
+    def chord(self, *names):
+        """Type a combination at once, such as LEFTCTRL and C."""
+        self.cancel()
+        for name in names:
+            self.device.press(KEYS[name])
+        for name in reversed(names):
+            self.device.release(KEYS[name])
 
     def release(self, pointer=0):
         if pointer in self._held:

@@ -145,6 +145,12 @@ def display_name(layout, variant="", language=None):
     return f"{layout} ({variant})" if variant else layout
 
 
+@functools.lru_cache(maxsize=64)
 def find_by_name(name):
     """Compositors such as Sway and Hyprland only report the English name."""
     return next(((e.layout, e.variant) for e in catalog() if e.name == name), None)
+
+
+def key_for(character, layout, variant=""):
+    """The evdev code that types a Latin letter; shortcuts such as Ctrl+Z move with the layout."""
+    return next((code for code, levels in (labels(layout, variant) or {}).items() if levels[0].text == character), None)

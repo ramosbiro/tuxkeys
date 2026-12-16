@@ -1,5 +1,6 @@
 """The keyboard window: drawing, touch, mouse and placement."""
 import math
+import os
 
 import cairo
 import gi
@@ -15,16 +16,26 @@ try:
 except (ValueError, ImportError):
     GtkLayerShell = None
 
-from . import emoji, geometry, theme, xkb  # noqa: E402
+from . import accents, clipboard, emoji, geometry, store, theme, xkb  # noqa: E402
 from .geometry import Key  # noqa: E402
 from .i18n import _  # noqa: E402
 from .keycodes import KEYS  # noqa: E402
-from .scroller import SLOP, Scroller, draw_emoji  # noqa: E402
+from .scroller import SLOP, Cards, Scroller, Stickers, draw_emoji  # noqa: E402
 
-HANDLE = 22                       # grip of the compact keyboard
-LONG_PRESS = 450                  # ms
+FRAME, HANDLE, EDGE = 12, 20, 9   # floating keyboard: room for the corner grips, top bar, other sides
+CORNER, GRIPS = 34, 3000          # size of a corner grip, and for how long they show (ms)
+LEAST_KEY, THUMB_PANE = 33, .37    # narrowest useful key in pixels; share of the screen for each thumb
+LONG_PRESS = 400                  # ms, less than any key repeat delay
+TAP = 130                         # ms: after this a touched space bar is held, not tapped
 EMOJI_ROW, SHORT_ROW = .86, .74   # height of these rows compared with a letter row
-SYMBOLS = "←↑↓→❖⌫⇧☰↵␣"
+SYMBOLS = "←↑↓→❖⌫⇧☰↵␣⇤⇥⇇⇉"
+TOOLS = (("full", "full"), ("float", "float"), ("split", "split"), ("one_hand", "hand"),
+         ("resize", "resize"), ("edit", "edit"), ("undo", "undo"), ("redo", "redo"),
+         ("themes", "theme"), ("clipboard", "clipboard"), ("settings", "settings"), ("about", "heart"))
+EDIT = ((("HOME", "⇤"), ("UP", "↑"), ("END", "⇥"), ("@edit:all", "select_all"), ("@edit:copy", "copy")),
+        (("LEFT", "←"), ("@edit:select", "select"), ("RIGHT", "→"), ("@edit:cut", "cut"), ("@edit:paste", "paste")),
+        (("@edit:word_left", "⇇"), ("DOWN", "↓"), ("@edit:word_right", "⇉"), ("@edit:undo", "undo"), ("BACKSPACE", "⌫")))
+MOVES = ("HOME", "END", "UP", "DOWN", "LEFT", "RIGHT")
 
 
 def layer_shell_available():
@@ -36,12 +47,16 @@ class KeyboardWindow(Gtk.Window):
         super().__init__(title="TuxKeys", application=app, decorated=False, resizable=True, skip_taskbar_hint=True, skip_pager_hint=True, accept_focus=False, focus_on_map=False)
         self.app, self.board, self.source, self.config = app, board, source, config
         self.layouts, self.current = source.read()
-        self.inserter = emoji.Inserter(board.device)
+        self.clipboard = clipboard.Clipboard(board.device, config)
         self.keys, self.actions, self.scrolls = [], {}, {}
         self.drag, self.timer, self.gliding = None, 0, None
-        self.panel, self.tab = False, 1   # the emoji panel and its category
-        self.strip, self.grid = Scroller(vertical=False), Scroller(vertical=True)
-        self.unit, self._image = 40, (None, None)
+        self.grips, self.docking = 0, None   # timer of the corner grips; where the keyboard would dock
+        self.panel, self.tab = None, 1   # None, "emoji", "clipboard", "tools" or "edit"; the emoji category
+        self.selecting, self.resizing, self.space, self.symbols, self.level = False, None, None, False, geometry.WHOLE
+        self.strip, self.grid, self.cards = Scroller(vertical=False), Scroller(vertical=True), Cards()
+        self.stickers = Stickers()
+        self.unit, self._image, self._awaited = 40, (None, None), None
+        self._origin, self._size, self._raw = (0, 0), (1, 1), (0, 0)  # of the keyboard inside the window; where the finger is on the screen
         self.layered = layer_shell_available()
         self.set_app_paintable(True)
         visual = self.get_screen().get_rgba_visual()
@@ -78,6 +93,19 @@ class KeyboardWindow(Gtk.Window):
         monitor = display.get_monitor_at_window(self.get_window()) if self.get_window() else None
         return (monitor or display.get_primary_monitor() or display.get_monitor(0)).get_geometry()
 
+    @property
+    def split(self):
+        """Two halves, one for each thumb. The panels use the whole width."""
+        return self.config["place"] == "split" and not self.panel
+
+    @property
+    def floating(self):
+        return self.config["place"] == "float"
+
+    def set_place(self, place):
+        self.config.change(place=place)
+        self.place()
+
     def restyle(self):
         """After any change of look. Cheap enough to follow a slider."""
         colors = theme.colors(self.config)
@@ -93,55 +121,76 @@ class KeyboardWindow(Gtk.Window):
     def place(self):
         config = self.config
         self.restyle()
-        screen, full = self._monitor(), config["full_width"]
-        height = screen.height * config["height"] / 100
-        width = screen.width if full else min(screen.width, round(height * 2.45))
+        screen, full, floating = self._monitor(), config["place"] in ("full", "top", "split"), self.floating
+        height = screen.height * config["float_height" if floating else "height"] / 100
+        width = screen.width if full else min(screen.width, round(height * (config["float_shape"] if floating else 245) / 100))
         if full:
             height = min(height, width * .46)  # portrait screens: keys stay squarish
         if config["emoji_row"]:
             height *= 1 + EMOJI_ROW / (5 + SHORT_ROW)
         if not config["function_row"]:
             height *= 1 - SHORT_ROW / (5 + SHORT_ROW)
-        height = round(min(height, screen.height * .72)) + (0 if full else HANDLE)
-        x, y = (0, 0) if full else config["position"] or [(screen.width - width) // 2, 24]
+        height = round(min(height, screen.height * .72)) + (HANDLE + EDGE + 2 * FRAME if floating else 0)
+        width += 2 * FRAME if floating else 0
+        x, y = (0, 0) if not floating else config["position"] or [(screen.width - width) // 2, 24]
+        if config["place"] == "right":
+            x = screen.width - width
+        elif config["place"] == "top":
+            y = screen.height - height
         self.position = [max(0, min(x, screen.width - width)), max(0, min(y, screen.height - height))]
-        self.area.set_size_request(1, height)
+        self._size = width, height
         if self.layered:
-            edge = GtkLayerShell.Edge
-            GtkLayerShell.set_anchor(self, edge.BOTTOM, True)
-            GtkLayerShell.set_anchor(self, edge.LEFT, True)
-            GtkLayerShell.set_anchor(self, edge.RIGHT, full)
-            self._margins()
-            GtkLayerShell.set_exclusive_zone(self, height if full and config["reserve_space"] else 0)
-            self.set_size_request(-1 if full else width, height)
-            self.resize(1 if full else width, height)
+            edge, overlay = GtkLayerShell.Edge, floating
+            # Floating, the window covers the screen and the keyboard moves inside it: compositors
+            # disagree about touch coordinates in a window that moves under the finger.
+            self._origin = (self.position[0], screen.height - height - self.position[1]) if overlay else (0, 0)
+            for side, anchored in ((edge.BOTTOM, config["place"] != "top"), (edge.TOP, overlay or config["place"] == "top"), (edge.LEFT, True), (edge.RIGHT, overlay or full)):
+                GtkLayerShell.set_anchor(self, side, anchored)
+            GtkLayerShell.set_margin(self, edge.LEFT, 0 if overlay else self.position[0])
+            GtkLayerShell.set_exclusive_zone(self, -1 if overlay else height if config["place"] in ("full", "top") and config["reserve_space"] else 0)
+            self.area.set_size_request(1, 1 if overlay else height)
+            self.set_size_request(-1 if full or overlay else width, -1 if overlay else height)
+            self.resize(1 if full or overlay else width, 1 if overlay else height)
         else:
+            self.area.set_size_request(1, height)
             self.set_size_request(width, height)
             self.resize(width, height)
-            self._move(screen, height)
+            self.move(screen.x + self.position[0], screen.y + screen.height - height - self.position[1])
         self._measure()
         self.area.queue_draw()
 
-    def _margins(self):
-        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.LEFT, self.position[0])
-        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.BOTTOM, self.position[1])
-
-    def _move(self, screen=None, height=None):
-        screen, height = screen or self._monitor(), height or self.get_allocated_height()
-        self.move(screen.x + self.position[0], screen.y + screen.height - height - self.position[1])
+    def _extent(self):
+        """Size of the keyboard itself, which is the window except when it floats on Wayland."""
+        if self.layered and self.floating:
+            return self._size
+        return self.area.get_allocated_width(), self.area.get_allocated_height()
 
     # ---- layout ----------------------------------------------------------
 
     def refresh_layout(self):
-        """Called by a timer while visible: the desktop may have switched layouts."""
+        """The desktop may have switched layouts."""
         if self.get_visible():
-            state = self.source.read()
+            try:
+                state = self.source.read()
+            except (GLib.Error, OSError, ValueError):
+                return True  # the desktop is busy or restarting: keep what we know
             if state != (self.layouts, self.current):
                 self.layouts, self.current = state
                 self._measure()
                 self.area.queue_draw()
                 self.app.layouts_changed()
+            if self._awaited in self.layouts:
+                index, self._awaited = self.layouts.index(self._awaited), None
+                if index != self.current:
+                    self.switch_layout(index)
         return True
+
+    def use_layouts(self, pairs, current):
+        """Give the desktop a new list; it may take a second to accept it."""
+        self._awaited = current
+        self.source.change(pairs)
+        for wait in (400, 1500, 4000):
+            self.app.later(wait, self.refresh_layout)
 
     @property
     def layout(self):
@@ -154,46 +203,94 @@ class KeyboardWindow(Gtk.Window):
             self.open_layouts()
 
     def switch_layout(self, index):
-        self.source.switch(index)
+        try:
+            self.source.switch(index)
+        except GLib.Error:
+            return
         GLib.timeout_add(120, lambda: self.refresh_layout() and False)
 
     def _measure(self):
         """Turn the 1600-unit rows into rectangles."""
         config = self.config
-        width, height = self.area.get_allocated_width(), self.area.get_allocated_height()
-        top = 0 if config["full_width"] else HANDLE
-        pad = max(2, round(height * .012))
+        width, height = self._extent()
+        top, pad = (HANDLE - EDGE, EDGE + FRAME) if self.floating else (0, max(2, round(height * .012)))
         inner = width - 2 * pad
-        rows = geometry.rows(geometry.standard_for(self.layout[0]), config["function_row"])
-        weights = [SHORT_ROW] * config["function_row"] + [1] * 5
+        pane = inner * THUMB_PANE if self.split else inner
+        marks = xkb.labels(*self.layout) or {}
+        standard = geometry.standard_for(self.layout[0])
+        self.level = geometry.level_for(pane * (2 if self.split else 1), LEAST_KEY) if not self.split else geometry.PHONE
+        if self.level == geometry.WHOLE:
+            rows = geometry.rows(standard, config["function_row"])
+        elif self.level == geometry.SMALL:
+            rows = geometry.small_rows(standard)
+        else:
+            rows = geometry.phone_rows(lambda name: any(label.text[:1].isalpha() for label in marks.get(KEYS[name], ())[:2]), self.symbols)
+        weights = [SHORT_ROW] * (self.level == geometry.WHOLE and config["function_row"]) + [1] * (len(rows) - (self.level == geometry.WHOLE and config["function_row"]))
         strip = EMOJI_ROW if config["emoji_row"] or self.panel else 0
         self.unit = (height - top - 2 * pad) / (sum(weights) + strip)
         y = top + pad
         self.keys = []
         if strip:
             line = self.unit * strip
-            button = inner * 100 / 1600
-            if self.panel:
+            button = max(inner * 100 / 1600, 38)
+            buttons = [("clipboard", "keyboard" if self.panel == "clipboard" else "clipboard"), ("emoji", "keyboard" if self.panel == "emoji" else "emoji"),
+                       ("tools", "keyboard" if self.panel in ("tools", "edit") else "tools")]
+            left = inner - button * len(buttons)
+            if self.panel == "emoji":
                 for index, sign in enumerate(emoji.TABS):
-                    w = (inner - button) / len(emoji.TABS)
+                    w = left / len(emoji.TABS)
                     self.keys.append((pad + index * w, y, w, line, Key(f"@tab:{index}", 0, "tab", sign)))
+            elif self.panel == "clipboard":
+                self.keys.append((pad, y, left * .3, line, Key("@clear", 0, "func", _("clear"))))
+            elif self.panel:
+                self.keys.append((pad, y, left, line, Key("", 0, "title", _("tools" if self.panel == "tools" else "edit"))))
             else:
-                self.strip.place(pad, y, inner - button, line, max(line * 1.05, 40))
-            self.keys.append((pad + inner - button, y, button, line, Key("@panel", 0, "action", "keyboard" if self.panel else "emoji")))
+                self.strip.place(pad, y, pane if self.split else left, line, max(line * 1.05, 40))
+            for index, (name, icon) in enumerate(buttons):
+                self.keys.append((pad + left + index * button, y, button, line, Key("@panel:" + name, 0, "action", icon)))
             y += line
         if self.panel:
+            self._let_through(None)
+        if self.panel in ("tools", "edit"):
+            table = [[Key("@tool:" + name, 0, "tile", (icon, _(name))) for name, icon in TOOLS[row * 4:row * 4 + 4]] for row in range(3)] if self.panel == "tools" else \
+                [[Key(name, 0, "func", _(text) if name.startswith("@") and len(text) > 1 else text) for name, text in row] for row in EDIT]
+            h = (height - pad - y) / 3
+            for row, line in enumerate(table):
+                w = inner / len(line)
+                self.keys += [(pad + column * w, y + row * h, w, h, key) for column, key in enumerate(line)]
+            return
+        if self.panel:
             side, rest = inner * 130 / 1600, height - pad - y
-            self.grid.place(pad, y + 2, inner - side, rest - 2, max(self.unit * 1.02, 44))
+            for scroller in (self.grid, self.cards, self.stickers):
+                scroller.place(pad, y + 2, inner - side, rest - 2, max(self.unit * 1.02, 44))
             for index, key in enumerate((Key("BACKSPACE", 0, "func", "⌫"), Key("SPACE", 0, "func", "␣"), Key("ENTER", 0, "func", "↵"))):
                 self.keys.append((pad + inner - side, y + index * rest / 3, side, rest / 3, key))
             return
+        widest = max(sum(key.weight for key in row) for row in rows)
         for row, weight in zip(rows, weights):
-            x, line = pad, self.unit * weight
-            for key in row:
-                w = inner * key.weight / 1600
-                self.keys.append((x, y, w, line, key))
-                x += w
+            line = self.unit * weight
+            if self.split:
+                left, right = geometry.halves(row, widest)
+                for x, half in ((pad, left), (pad + inner - pane, right)):
+                    self._place_row(half, x, y, line, pane / sum(key.weight for key in half))
+            else:
+                scale = inner / widest
+                self._place_row(row, pad + (inner - sum(key.weight for key in row) * scale) / 2, y, line, scale)
             y += line
+        self._let_through(pane + pad if self.split else None)
+
+    def _place_row(self, row, x, y, line, scale):
+        for key in row:
+            self.keys.append((x, y, key.weight * scale, line, key))
+            x += key.weight * scale
+
+    def _let_through(self, pane):
+        """Between the two halves the window below stays visible and usable."""
+        if not self.get_window():
+            return
+        width, height = self._extent()
+        parts = [cairo.RectangleInt(0, 0, int(pane), height), cairo.RectangleInt(int(width - pane), 0, int(pane) + 1, height)] if pane else [cairo.RectangleInt(*(round(v) for v in self._origin), width, height)]
+        self.get_window().input_shape_combine_region(cairo.Region(parts), 0, 0)
 
     def _key_at(self, x, y):
         return next((hit for hit in self.keys if hit[0] <= x < hit[0] + hit[2] and hit[1] <= y < hit[1] + hit[3]), None)
@@ -202,27 +299,74 @@ class KeyboardWindow(Gtk.Window):
 
     def refresh_emoji(self):
         """Not while typing: the row must not move under the finger."""
-        groups, recent = emoji.data()["groups"], self.config["recent_emoji"]
-        self.strip.show(recent[:12] + [e for e in groups[0] + groups[1][:48] if e not in recent[:12]])
+        groups, mine = emoji.data()["groups"], emoji.first(self.config)
+        mine = mine[:max(12, len(self.config["favorite_emoji"]))]
+        self.strip.show(mine + [e for e in groups[0] + groups[1][:48] if e not in mine])
 
     def _show_tab(self, tab):
-        if tab == 0 and not self.config["recent_emoji"]:
-            tab = 1
-        self.tab = tab
-        self.grid.show(self.config["recent_emoji"] if tab == 0 else emoji.data()["groups"][tab - 1])
-
-    def toggle_panel(self):
-        self.panel = not self.panel
-        self.board.cancel()
-        if self.panel:
-            self._show_tab(0 if len(self.config["recent_emoji"]) > 8 else 1)
+        mine = emoji.first(self.config)
+        self.tab = tab = 1 if tab == 0 and not mine else tab
+        if tab == emoji.MINE:
+            self.stickers.show(store.stickers())
         else:
+            self.grid.show(mine if tab == 0 else emoji.data()["groups"][tab - 1])
+
+    def toggle_panel(self, name=None):
+        self.panel = None if name == self.panel else name
+        self.board.cancel()
+        if self.panel == "emoji":
+            self._show_tab(0 if len(emoji.first(self.config)) > 8 else 1)
+        elif self.panel == "clipboard":
+            self.cards.show(self.clipboard.items)
+        elif not self.panel:
             self.refresh_emoji()
+        self.selecting = False
         self._measure()
 
     def _insert(self, text):
-        self.inserter.insert(text)
+        self.clipboard.insert(text)
         emoji.remember(self.config, text)
+
+    def _use_sticker(self, path):
+        if path:
+            self.clipboard.insert_sticker(path)
+        else:
+            self.app.choose_file(_("sticker_add"), self._add_sticker, pictures=True)
+
+    def _add_sticker(self, path):
+        with open(path, "rb") as file:
+            store.add_sticker(file.read(), os.path.splitext(path)[1])
+        self._show_tab(emoji.MINE)
+        self.area.queue_draw()
+
+    def _open_sticker(self, path, x, y):
+        button = Gtk.Button(label=_("remove"), margin=8)
+
+        def remove(_button):
+            popover.popdown()
+            os.remove(path)
+            self._show_tab(emoji.MINE)
+            self.area.queue_draw()
+        button.connect("clicked", remove)
+        popover = self._popover((x, y, 1, 1), button)
+
+    def _open_copy(self, item, x, y):
+        """Pin or remove one copy."""
+        pinned, row = item in self.clipboard.pinned, Gtk.Box(spacing=6, border_width=8)
+
+        def done(action, *arguments):
+            popover.popdown()
+            action(*arguments)
+            self.cards.show(self.clipboard.items)
+            self.area.queue_draw()
+        choices = [(_("unpin" if pinned else "pin"), self.clipboard.pin, (item, not pinned)), (_("remove"), self.clipboard.forget, (item,))]
+        if item[0] == clipboard.IMAGE:
+            choices.insert(1, (_("sticker_save"), store.add_sticker, (item[1],)))
+        for text, action, arguments in choices:
+            button = Gtk.Button(label=text)
+            button.connect("clicked", lambda _b, a=action, more=arguments: done(a, *more))
+            row.pack_start(button, False, False, 0)
+        popover = self._popover((x, y, 1, 1), row)
 
     def _open_tones(self, scroller, index, x, y):
         choices = [e for e in [scroller.items[index]] + emoji.tones(scroller.items[index])]
@@ -233,27 +377,36 @@ class KeyboardWindow(Gtk.Window):
             button.connect("clicked", lambda _b, e=choice: (popover.popdown(), self._insert(e)))
             # 25 combinations of a couple fit a 5 by 5 square, under the neutral one
             flow.attach(button, (position - 1) % 5 + 1 if position else 0, (position - 1) // 5 if position else 0, 1, 1)
+        star = Gtk.Button(label="★" if choices[0] in self.config["favorite_emoji"] else "☆")
+        star.connect("clicked", lambda _b: (popover.popdown(), emoji.toggle_favorite(self.config, choices[0]), None if self.panel else self.refresh_emoji()))
+        flow.attach(star, 0, 1, 1, 1)
         popover = self._popover((x, y, 1, 1), flow)
 
     # ---- input -----------------------------------------------------------
+
+    def _locate(self, event, x, y):
+        """Screen coordinates are kept for dragging; returns them inside the keyboard."""
+        self._raw = (x, y) if self.layered else event.get_root_coords()[1:]
+        return x - self._origin[0], y - self._origin[1]
 
     def _button(self, _widget, event):
         if event.get_source_device().get_source() == Gdk.InputSource.TOUCHSCREEN:
             return True  # already handled as touch
         if event.type == Gdk.EventType.BUTTON_PRESS:
-            self._down(event.x, event.y, "mouse", event.button == 3)
+            self._down(*self._locate(event, event.x, event.y), "mouse", event.button == 3)
         elif event.type == Gdk.EventType.BUTTON_RELEASE:
             self._up("mouse")
         return True
 
     def _motion(self, _widget, event):
-        self._moved(event.x, event.y, "mouse")
+        self._moved(*self._locate(event, event.x, event.y), "mouse")
         return True
 
     def _touch(self, _widget, event):
         pointer = event.get_event_sequence()
         pointer = str(hash(pointer)) if pointer else "touch"
         known, x, y = event.get_coords()
+        x, y = self._locate(event, x, y)
         if event.type == Gdk.EventType.TOUCH_BEGIN and known:
             self._down(x, y, pointer)
         elif event.type == Gdk.EventType.TOUCH_UPDATE:
@@ -263,7 +416,7 @@ class KeyboardWindow(Gtk.Window):
         return True
 
     def _wheel(self, _widget, event):
-        scroller = self._scroller_at(event.x, event.y)
+        scroller = self._scroller_at(event.x - self._origin[0], event.y - self._origin[1])
         if scroller:
             smooth, dx, dy = event.get_scroll_deltas()
             if not smooth:
@@ -272,8 +425,13 @@ class KeyboardWindow(Gtk.Window):
             self.area.queue_draw()
         return True
 
+    def _scroller(self):
+        if self.panel:
+            return {"clipboard": self.cards, "emoji": self.stickers if self.tab == emoji.MINE else self.grid}.get(self.panel)
+        return self.strip if self.config["emoji_row"] else None
+
     def _scroller_at(self, x, y):
-        active = self.grid if self.panel else self.strip if self.config["emoji_row"] else None
+        active = self._scroller()
         return active if active and active.contains(x, y) else None
 
     def _wait(self, action, *arguments):
@@ -292,45 +450,154 @@ class KeyboardWindow(Gtk.Window):
             self.timer = 0
 
     def _down(self, x, y, pointer, secondary=False):
-        if not self.config["full_width"] and y < HANDLE:
-            self.drag = (pointer, x, y)
+        if self.resizing is not None:
+            self.resizing = [pointer, y, self.config["height"], False]
             return
+        if self.floating:
+            width, height = self._extent()
+            side, level = (x > width - CORNER) - (x < CORNER), (y > height - CORNER) - (y < CORNER)
+            if y < FRAME + HANDLE or not FRAME + EDGE < x < width - FRAME - EDGE or y > height - FRAME - EDGE:
+                self.drag = (pointer, self._raw, tuple(self.position), (width, height), (side, level) if side and level else None)
+                self.show_grips()
+                return
         scroller = self._scroller_at(x, y)
         if scroller:
             self.gliding = None
             scroller.grab(x, y)
             index = scroller.item_at(x, y)
             self.scrolls[pointer] = [scroller, index, x, y, False]
-            if index is not None and emoji.tones(scroller.items[index]):
-                self._wait(self._long_emoji, pointer)
+            if index is not None and scroller.items[index] is not None:
+                self._wait(self._long_item, pointer)
         else:
             hit = self._key_at(x, y)
             if not hit:
                 return
             key = hit[4]
-            if key.kind in ("action", "tab"):
+            if key.name.startswith("@"):
                 self.actions[pointer] = key.name
                 if key.name == "@layout":
                     if secondary:
                         self._long_layout(pointer)
                     else:
                         self._wait(self._long_layout, pointer)
+            elif key.name == "SPACE" and self.config["swipe_space"] and not self.space:
+                self.space = [pointer, x, GLib.timeout_add(TAP, self._hold_space), False]
             else:
+                if self.selecting and key.name in MOVES:
+                    self.board.latched = ["LEFTSHIFT"]
                 self.board.press(key.name, pointer)
+                if key.kind == "char" and self.config["hold_accents"] and not set(self.board.wanted()) - {"LEFTSHIFT"}:
+                    shown = self._shown(key)
+                    if accents.related(shown):
+                        self._wait(self._open_accents, hit, shown, pointer)
         self.area.queue_draw()
+
+    def _hold_space(self):
+        self.space[2] = 0
+        self.board.press("SPACE", self.space[0])
+        self.area.queue_draw()
+        return False
+
+    def _swipe_space(self, x):
+        """The space bar moves the cursor, like on a phone."""
+        pointer, start, timer, moved = self.space
+        step = max(10, self.unit * .30)
+        if not moved and timer and abs(x - start) > SLOP:
+            GLib.source_remove(timer)
+            self.space[1:] = [x, 0, True]
+        while self.space[3] and abs(x - self.space[1]) >= step:
+            forward = x > self.space[1]
+            self.board.chord("RIGHT" if forward else "LEFT")
+            self.space[1] += step if forward else -step
+
+    def _shown(self, key):
+        wanted = self.board.wanted()
+        shift = "LEFTSHIFT" in wanted or "LEFTSHIFT" in self.board.applied
+        return self._legend(key, xkb.labels(*self.layout) or {}, shift, False, self._caps())[0]
+
+    def _caps(self):
+        return Gdk.Keymap.get_for_display(self.get_display()).get_caps_lock_state()
+
+    def _open_accents(self, hit, shown, pointer):
+        self.board.release(pointer)
+        row = Gtk.Box(spacing=4, border_width=6)
+
+        def choose(_button, letter):
+            popover.popdown()
+            self.board.chord("BACKSPACE")
+            self.clipboard.insert(letter)
+        for letter in accents.related(shown):
+            button = Gtk.Button(label=letter)
+            button.get_child().set_markup(f'<span font="{round(self.unit * .36)}px">{GLib.markup_escape_text(letter)}</span>')
+            button.connect("clicked", choose, letter)
+            row.pack_start(button, False, False, 0)
+        popover = self._popover((hit[0], hit[1], hit[2], 1), row)
+
+    def _tool(self, name):
+        place = self.config["place"]
+        if name in ("full", "float", "split", "one_hand"):
+            self.toggle_panel()
+            self.set_place(name if name != "one_hand" else "left" if place == "right" else "right")
+        elif name == "resize":
+            self.toggle_panel()
+            if self.floating:
+                self.show_grips()
+            else:
+                self.resizing = []
+        elif name in ("edit", "clipboard"):
+            self.toggle_panel(name)
+        elif name in ("undo", "redo"):
+            self._edit(name)
+        else:
+            self.app.open_settings({"themes": "appearance", "settings": "keys"}.get(name, name))
+
+    def _letter(self, letter):
+        """The key of a shortcut letter in the current layout."""
+        code = xkb.key_for(letter, *self.layout)
+        return next((name for name, value in KEYS.items() if value == code), letter.upper())
+
+    def _edit(self, name):
+        shift = ["LEFTSHIFT"] if self.selecting else []
+        if name == "select":
+            self.selecting = not self.selecting
+        elif name == "paste":
+            self.clipboard.paste()
+        else:
+            # Ctrl+Insert and Shift+Delete copy and cut everywhere, and never interrupt a terminal
+            self.board.chord(*{"all": ("LEFTCTRL", self._letter("a")), "copy": ("LEFTCTRL", "INSERT"), "cut": ("LEFTSHIFT", "DELETE"),
+                               "undo": ("LEFTCTRL", self._letter("z")), "redo": ("LEFTCTRL", "LEFTSHIFT", self._letter("z")),
+                               "word_left": ("LEFTCTRL", *shift, "LEFT"), "word_right": ("LEFTCTRL", *shift, "RIGHT")}[name])
+            if name in ("copy", "cut"):
+                self.selecting = False
 
     def _long_layout(self, pointer):
         if self.actions.pop(pointer, None):
             self.open_layouts()
 
-    def _long_emoji(self, pointer):
+    def _long_item(self, pointer):
         state = self.scrolls.pop(pointer, None)
-        if state:
+        if state and state[0] is self.cards:
+            self._open_copy(state[0].items[state[1]], state[2], state[3])
+        elif state and state[0] is self.stickers:
+            self._open_sticker(state[0].items[state[1]], state[2], state[3])
+        elif state:
             self._open_tones(state[0], state[1], state[2], state[3])
 
     def _moved(self, x, y, pointer):
         if self.drag and self.drag[0] == pointer:
-            self._dragged(x, y)
+            self._dragged()
+            return
+        if self.resizing and self.resizing[0] == pointer:
+            moved = self.resizing[1] - y
+            if self.resizing[3] or abs(moved) > SLOP:
+                self.resizing[3] = True
+                before = self._extent()[1]
+                self.config["height"] = min(65, max(20, round(self.config["height"] + moved * 100 / self._monitor().height)))
+                self.place()
+                self.resizing[1] = y + self._size[1] - before  # the window grows upwards
+            return
+        if self.space and self.space[0] == pointer:
+            self._swipe_space(x)
             return
         state = self.scrolls.get(pointer)
         if state:
@@ -343,8 +610,30 @@ class KeyboardWindow(Gtk.Window):
 
     def _up(self, pointer):
         if self.drag and self.drag[0] == pointer:
-            self.drag = None
+            self.drag, docking, self.docking = None, self.docking, None
             self.config.change(position=self.position)
+            self.area.queue_draw()
+            if docking:
+                self.config.change(position=None)
+                self.set_place(docking)
+            return
+        if self.resizing is not None:
+            if self.resizing and not self.resizing[3]:
+                self.resizing = None  # a plain touch: done
+            elif self.resizing:
+                self.config.change(height=self.config["height"])
+                self.resizing = []
+            self.area.queue_draw()
+            return
+        if self.space and self.space[0] == pointer:
+            _pointer, _x, timer, moved = self.space
+            self.space = None
+            if timer:
+                GLib.source_remove(timer)
+                self.board.press("SPACE", pointer)
+            if not moved:
+                self.board.release(pointer)
+            self.area.queue_draw()
             return
         self._forget_timer()
         action, state = self.actions.pop(pointer, None), self.scrolls.pop(pointer, None)
@@ -354,11 +643,28 @@ class KeyboardWindow(Gtk.Window):
                 self.gliding = scroller
                 self.area.add_tick_callback(self._glide)
             elif not moved and index is not None:
-                self._insert(scroller.items[index])
+                if scroller is self.cards:
+                    self.clipboard.insert(scroller.items[index])
+                elif scroller is self.stickers:
+                    self._use_sticker(scroller.items[index])
+                else:
+                    self._insert(scroller.items[index])
         elif action and action.startswith("@tab:"):
             self._show_tab(int(action[5:]))
+        elif action and action.startswith("@panel:"):
+            self.toggle_panel(action[7:])
+        elif action and action.startswith("@tool:"):
+            self._tool(action[6:])
+        elif action and action.startswith("@edit:"):
+            self._edit(action[6:])
+        elif action == "@symbols":
+            self.symbols = not self.symbols
+            self._measure()
+        elif action == "@clear":
+            self.clipboard.clear()
+            self.cards.show(self.clipboard.items)
         elif action:
-            {"@layout": self.next_layout, "@size": self.toggle_width, "@settings": self.app.open_settings, "@hide": self.hide, "@panel": self.toggle_panel}[action]()
+            {"@layout": self.next_layout, "@size": self.toggle_width, "@settings": self.app.open_settings, "@hide": self.hide}[action]()
         else:
             self.board.release(pointer)
         self.area.queue_draw()
@@ -370,31 +676,63 @@ class KeyboardWindow(Gtk.Window):
         self.area.queue_draw()
         return moving
 
-    def _dragged(self, x, y):
+    def show_grips(self):
+        if self.grips:
+            GLib.source_remove(self.grips)
+
+        def hide():
+            self.grips = 0
+            if self.drag:
+                self.show_grips()
+            self.area.queue_draw()
+            return False
+        self.grips = GLib.timeout_add(GRIPS, hide)
+        self.area.queue_draw()
+
+    def _dragged(self):
         screen = self._monitor()
-        width, height = self.get_allocated_width(), self.get_allocated_height()
-        self.position = [round(max(0, min(self.position[0] + x - self.drag[1], screen.width - width))), round(max(0, min(self.position[1] - (y - self.drag[2]), screen.height - height)))]
-        if self.layered:
-            self._margins()
+        _pointer, start, (left, bottom), (width, height), corner = self.drag
+        right, up = self._raw[0] - start[0], start[1] - self._raw[1]
+        if corner:
+            self._pull_corner(corner, left, bottom, width, height, right, up, screen)
         else:
-            self._move(screen, height)
+            left, bottom = left + right, bottom + up
+            # let go against an edge and it docks: bottom and top the whole width, the sides one half each, the low corners one hand
+            at_left, at_right, low, high = left <= 0, left >= screen.width - width, bottom <= 0, bottom >= screen.height - height
+            self.docking = ("left" if at_left else "right" if at_right else "full") if low else "top" if high else "split" if at_left or at_right else None
+            self.config["position"] = [round(left), round(bottom)]
+        self.place()
+
+    def _pull_corner(self, corner, left, bottom, width, height, right, up, screen):
+        """The opposite corner stays where it is."""
+        side, level = corner
+        wanted_w, wanted_h = width + right * side, height - up * level
+        config = self.config
+        rows = (1 + EMOJI_ROW / (5 + SHORT_ROW) * config["emoji_row"]) * (1 - SHORT_ROW / (5 + SHORT_ROW) * (not config["function_row"]))
+        config["float_height"] = min(65, max(16, (wanted_h - HANDLE - EDGE - 2 * FRAME) / rows * 100 / screen.height))
+        config["float_shape"] = min(400, max(80, (wanted_w - 2 * FRAME) * 10000 / (config["float_height"] * screen.height)))
+        self.place()
+        new_w, new_h = self._size
+        config["position"] = [left + width - new_w if side < 0 else left, bottom + height - new_h if level > 0 else bottom]
 
     def _hidden(self):
-        self.drag, self.gliding, self.actions, self.scrolls = None, None, {}, {}
+        self.drag, self.docking, self.gliding, self.actions, self.scrolls, self.resizing = None, None, None, {}, {}, None
+        if self.space and self.space[2]:
+            GLib.source_remove(self.space[2])
+        self.space = None
         self._forget_timer()
         self.board.cancel()
         if self.panel:
             self.toggle_panel()
 
     def toggle_width(self):
-        self.config.change(full_width=not self.config["full_width"])
-        self.place()
+        self.set_place("full" if self.config["place"] != "full" else "float")
 
     def _popover(self, where, content):
         popover = Gtk.Popover.new(self.area)
         popover.get_style_context().add_class("tuxkeys")
         rectangle = Gdk.Rectangle()
-        rectangle.x, rectangle.y, rectangle.width, rectangle.height = (round(v) for v in where)
+        rectangle.x, rectangle.y, rectangle.width, rectangle.height = (round(v) for v in (where[0] + self._origin[0], where[1] + self._origin[1], *where[2:]))
         popover.set_pointing_to(rectangle)
         popover.set_position(Gtk.PositionType.TOP)
         popover.add(content)
@@ -439,7 +777,15 @@ class KeyboardWindow(Gtk.Window):
 
     def _background(self, cr, width, height, colors):
         config, alpha = self.config, self.config["opacity"] / 100
-        theme.rounded(cr, 0, 0, width, height, 0 if config["full_width"] else 14)
+        if self.split:
+            pane = self.strip.width + 2 * self.strip.x if self.strip.width else width * THUMB_PANE
+            for x in (0, width - pane):
+                theme.rounded(cr, x, 0, pane, height, 14)
+                cr.set_source_rgba(*colors["background"], alpha)
+                cr.fill()
+            return
+        edge = FRAME if self.floating else 0
+        theme.rounded(cr, edge, edge, width - 2 * edge, height - 2 * edge, 16 if self.floating else 0)
         if config["fill"] == "image" and config["image"]:
             wanted = (config["image"], width, height)
             if self._image[0] != wanted:
@@ -469,28 +815,44 @@ class KeyboardWindow(Gtk.Window):
     def _draw(self, _widget, cr):
         config = self.config
         colors = {part: theme.rgb(value) for part, value in theme.colors(config).items()}
-        width, height, scale = self.area.get_allocated_width(), self.area.get_allocated_height(), self.area.get_scale_factor()
+        (width, height), scale = self._extent(), self.area.get_scale_factor()
         cr.set_operator(cairo.OPERATOR_CLEAR)
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
+        if self.docking and self.layered:
+            self._landing(cr, colors)
+        cr.translate(*self._origin)
         self._background(cr, width, height, colors)
-        if not config["full_width"]:
-            theme.rounded(cr, width / 2 - 28, HANDLE / 2 - 1, 56, 4, 2)
+        if self.floating:
+            theme.rounded(cr, width / 2 - 28, FRAME + HANDLE / 2 - 2, 56, 4, 2)
             cr.set_source_rgba(*colors["soft"], .8)
             cr.fill()
+            if self.grips:
+                self._draw_grips(cr, width, height, colors)
         marks = xkb.labels(*self.layout) or xkb.labels("us")
         wanted = self.board.wanted()
-        modifiers = ("LEFTSHIFT" in wanted, "RIGHTALT" in wanted, Gdk.Keymap.get_for_display(self.get_display()).get_caps_lock_state())
+        modifiers = ("LEFTSHIFT" in wanted, "RIGHTALT" in wanted, self._caps())
         touched = None
         for hit in self.keys:
             if self._draw_key(cr, hit, colors, marks, wanted, modifiers, scale) and hit[4].kind == "char":
                 touched = hit
-        scroller = self.grid if self.panel else self.strip if config["emoji_row"] else None
-        if scroller:
-            pressed = next((s[1] for s in self.scrolls.values() if not s[4]), None)
+        scroller, pressed = self._scroller(), next((s[1] for s in self.scrolls.values() if not s[4]), None)
+        if scroller is self.cards:
+            font = Pango.FontDescription(config["font"])
+            font.set_absolute_size(max(13, self.unit * .27) * config["letter_size"] / 100 * Pango.SCALE)
+            scroller.paint(cr, pressed, colors, (font, self.unit * config["corners"] / 100, config["border"]), len(self.clipboard.pinned), clipboard.picture)
+            if not scroller.items:
+                self._text(cr, _("clipboard_empty"), scroller.x + scroller.width / 2, scroller.y + scroller.height / 2, self.unit * .36, colors["soft"], scroller.width * .9)
+        elif scroller is self.stickers:
+            scroller.paint(cr, pressed, colors, self.unit * config["corners"] / 100)
+        elif scroller:
             scroller.draw(cr, pressed, (*colors["accent"], .35), scale)
         if touched and config["enlarge"] and not self.panel:
             self._bubble(cr, touched, colors, marks, modifiers, width)
+        if self.docking and not self.layered:
+            self._docking_hint(cr, width, height, colors)
+        if self.resizing is not None:
+            self._resize_hint(cr, width, height, colors)
         if not self.board.device.ready:
             self._banner(cr, width, height, colors)
 
@@ -500,10 +862,11 @@ class KeyboardWindow(Gtk.Window):
         gap = config["spacing"] / 2
         x, y, w, h = x + gap, y + gap, w - 2 * gap, h - 2 * gap
         pressed = self.board.is_pressed(key.name) or key.name in self.actions.values()
-        on = self.board.canonical(key.name) in wanted or key.name == "CAPSLOCK" and modifiers[2] or key.name == f"@tab:{self.tab}"
+        on = self.board.canonical(key.name) in wanted or key.name == "CAPSLOCK" and modifiers[2] or key.name == f"@tab:{self.tab}" or \
+            key.name == "@edit:select" and self.selecting or key.name == {"full": "@tool:full", "top": "@tool:full", "float": "@tool:float", "split": "@tool:split"}.get(config["place"], "@tool:one_hand")
         fill, alpha = colors["key" if key.kind == "char" else "special"], config["key_opacity"] / 100
         radius, edge = self.unit * config["corners"] / 100, config["border"]
-        if key.kind != "tab" or on or pressed:
+        if key.kind not in ("tab", "title") or on or pressed:
             if config["raised"]:
                 depth = max(2, self.unit * .07)
                 theme.rounded(cr, x, y + depth, w, h - depth, radius)
@@ -524,6 +887,11 @@ class KeyboardWindow(Gtk.Window):
             cr.new_path()
         if key.kind == "tab":
             draw_emoji(cr, key.legend, x + w / 2, y + h / 2, min(h * .52, w * .6), scale)
+        elif key.kind == "title":
+            self._text(cr, key.legend, x + w / 2, y + h / 2, self.unit * .34, colors["text"], w * .9)
+        elif key.kind == "tile":
+            self._icon(cr, key.legend[0], x + w / 2, y + h * .36, self.unit * .38, colors["accent" if on else "text"])
+            self._text(cr, key.legend[1], x + w / 2, y + h * .76, self.unit * .27, colors["text"], w * .9)
         elif key.kind == "action":
             self._icon(cr, key.legend, x + w / 2, y + h / 2, self.unit * .30, colors["text"])
         elif key.kind == "char":
@@ -616,6 +984,66 @@ class KeyboardWindow(Gtk.Window):
             for x in (-.7, -.23, .23, .7):
                 cr.move_to(x * r, -r * .25)
                 cr.line_to(x * r, -r * .25)
+        elif name == "clipboard":
+            cr.rectangle(-r * .72, -r * .78, 1.44 * r, 1.75 * r)
+            cr.move_to(-r * .3, -r * .78)
+            cr.line_to(r * .3, -r * .78)
+            for y in (-.15, .25, .6):
+                cr.move_to(-r * .36, y * r)
+                cr.line_to(r * .36, y * r)
+            cr.stroke()
+            cr.rectangle(-r * .34, -r * 1.02, r * .68, r * .4)
+            cr.fill()
+        elif name == "tools":
+            for x in (-.55, .55):
+                for y in (-.55, .55):
+                    cr.rectangle((x - .34) * r, (y - .34) * r, .68 * r, .68 * r)
+        elif name in ("full", "float", "hand", "split", "top"):
+            cr.rectangle(-r * 1.3, -r, 2.6 * r, 2 * r)
+            cr.stroke()
+            cr.rectangle(*{"full": (-r * 1.3, r * .15, 2.6 * r, r * .85), "float": (-r * .75, -r * .25, 1.5 * r, r * .8), "hand": (0, r * .15, 1.3 * r, r * .85), "top": (-r * 1.3, -r, 2.6 * r, r * .85),
+                            "split": (-r * 1.3, r * .15, r * .85, r * .85)}[name])
+            if name == "split":
+                cr.rectangle(r * .45, r * .15, r * .85, r * .85)
+            cr.fill()
+        elif name == "resize":
+            cr.move_to(0, -r)
+            cr.line_to(0, r)
+            for side in (-1, 1):
+                cr.move_to(-r * .5, side * r * .5)
+                cr.line_to(0, side * r)
+                cr.line_to(r * .5, side * r * .5)
+        elif name == "edit":  # text cursor between arrows
+            cr.move_to(0, -r * .9)
+            cr.line_to(0, r * .9)
+            for side in (-1, 1):
+                cr.move_to(-r * .3, side * r * .9)
+                cr.line_to(r * .3, side * r * .9)
+                cr.move_to(side * r * .7, -r * .35)
+                cr.line_to(side * r * 1.1, 0)
+                cr.line_to(side * r * .7, r * .35)
+        elif name in ("undo", "redo"):
+            if name == "redo":
+                cr.scale(-1, 1)
+            cr.move_to(-r * .5, -r)
+            cr.line_to(-r, -r * .45)
+            cr.line_to(-r * .5, r * .1)
+            cr.move_to(-r, -r * .45)
+            cr.line_to(r * .3, -r * .45)
+            cr.arc(r * .3, r * .2, r * .65, -math.pi / 2, math.pi / 2)
+            cr.line_to(-r * .4, r * .85)
+        elif name == "theme":  # palette
+            cr.arc(0, 0, r, .2 * math.pi, 1.9 * math.pi)
+            cr.curve_to(r * .9, r * .2, r * .2, 0, r * .25, r * .45)
+            cr.curve_to(r * .3, r * .8, r * .6, r * .5, r * .78, r * .6)
+            cr.stroke()
+            for x, y in ((-.5, .15), (-.35, -.4), (.2, -.55)):
+                cr.arc(x * r, y * r, r * .13, 0, turn)
+                cr.fill()
+        elif name == "heart":
+            cr.move_to(0, r * .9)
+            cr.curve_to(-r * 1.7, -r * .2, -r * .7, -r * 1.3, 0, -r * .4)
+            cr.curve_to(r * .7, -r * 1.3, r * 1.7, -r * .2, 0, r * .9)
         elif name == "emoji":  # smile, in the color of the theme
             cr.arc(0, 0, r, 0, turn)
             cr.new_sub_path()
@@ -625,6 +1053,56 @@ class KeyboardWindow(Gtk.Window):
                 cr.line_to(x * r, -r * .22)
         cr.stroke()
         cr.restore()
+
+    @staticmethod
+    def _draw_grips(cr, width, height, colors):
+        radius, quarter = 22, math.pi / 2
+        cr.set_source_rgb(*colors["accent"])
+        cr.set_line_width(5)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        for x, y, start in ((radius + 4, radius + 4, 2), (width - radius - 4, radius + 4, 3), (width - radius - 4, height - radius - 4, 0), (radius + 4, height - radius - 4, 1)):
+            cr.new_sub_path()
+            cr.arc(x, y, radius, (start + .08) * quarter, (start + .92) * quarter)
+        cr.stroke()
+
+    def _landing(self, cr, colors):
+        """Shows on the screen where the keyboard will dock."""
+        width, height = self.area.get_allocated_width(), self.area.get_allocated_height()
+        tall = min(height * .72, height * self.config["height"] / 100 * (1 + EMOJI_ROW / (5 + SHORT_ROW) * self.config["emoji_row"]))
+        hand = min(width, height * self.config["height"] / 100 * 2.45)
+        places = {"full": [(0, height - tall, width)], "top": [(0, 0, width)], "left": [(0, height - tall, hand)], "right": [(width - hand, height - tall, hand)],
+                  "split": [(0, height - tall, width * THUMB_PANE), (width * (1 - THUMB_PANE), height - tall, width * THUMB_PANE)]}
+        for x, y, wide in places[self.docking]:
+            theme.rounded(cr, x + 3, y + 3, wide - 6, tall - 6, 16)
+            cr.set_source_rgba(*colors["accent"], .28)
+            cr.fill_preserve()
+            cr.set_source_rgb(*colors["accent"])
+            cr.set_line_width(3)
+            cr.stroke()
+
+    def _docking_hint(self, cr, width, height, colors):
+        theme.rounded(cr, FRAME, FRAME, width - 2 * FRAME, height - 2 * FRAME, 16)
+        cr.set_source_rgba(*colors["background"], .70)
+        cr.fill_preserve()
+        cr.set_source_rgb(*colors["accent"])
+        cr.set_line_width(4)
+        cr.stroke()
+        cr.save()
+        if self.docking == "left":
+            cr.translate(width, 0)
+            cr.scale(-1, 1)
+        self._icon(cr, "hand" if self.docking in ("left", "right") else self.docking, width / 2, height / 2, height * .24, colors["accent"])
+        cr.restore()
+
+    def _resize_hint(self, cr, width, height, colors):
+        cr.set_source_rgba(*colors["background"], .72)
+        cr.paint()
+        theme.rounded(cr, 3, 3, width - 6, height - 6, 12)
+        cr.set_source_rgb(*colors["accent"])
+        cr.set_line_width(4)
+        cr.stroke()
+        self._icon(cr, "resize", width / 2, height * .42, height * .2, colors["accent"])
+        self._text(cr, _("resize_hint"), width / 2, height * .68, height * .06, colors["text"], width * .9)
 
     def _banner(self, cr, width, height, colors):
         cr.set_source_rgba(*colors["background"], .88)
