@@ -70,21 +70,39 @@ class Device:
 class Mouse(Device):
     """The virtual mouse exists only once the touchpad is used: a computer without one hides the pointer."""
     kind = VirtualMouse
+    # GNOME hides the pointer at each touch on the screen, and the first event of a mouse only brings it back.
+    shy = "gnome" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower() and os.environ.get("XDG_SESSION_TYPE") != "x11"
+
+    def wake(self):
+        """Before the mouse does anything and once the fingers leave, so that the pointer is there."""
+        if self._keyboard and self.shy:
+            self._keyboard.nudge()
+
+    def press(self, code):
+        self.wake()
+        super().press(code)
 
     def move(self, dx, dy):
         if self._keyboard:
+            self.wake()
             self._keyboard.move(dx, dy)
 
     def wheel(self, units, sideways=False):
         if self._keyboard:
+            self.wake()
             self._keyboard.wheel(units, sideways)
 
 
 class Touchpad(Device):
     kind = VirtualTouchpad
 
+    def __init__(self, mouse, connect=True):
+        self._mouse = mouse
+        super().__init__(connect)
+
     def touch(self, points):
         if self._keyboard:
+            self._mouse.wake()
             self._keyboard.touch(points)
 
 
@@ -100,7 +118,8 @@ class App(Gtk.Application):
     def do_startup(self):
         Gtk.Application.do_startup(self)
         Gtk.Settings.get_default().set_property("gtk-theme-name", "Adwaita")  # built into GTK: the same base everywhere
-        self.config, self.device, self.mouse, self.touchpad = Config(), Device(), Mouse(connect=False), Touchpad(connect=False)
+        self.config, self.device, self.mouse = Config(), Device(), Mouse(connect=False)
+        self.touchpad = Touchpad(self.mouse, connect=False)
         source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
         self.arranger = Arranger(self)
         self.window = KeyboardWindow(self, Board(self.device), source, self.config)

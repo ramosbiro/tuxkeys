@@ -30,6 +30,7 @@ CLICK_BAR = .30                                 # share of the surface that clic
 NOTCH, NOTCH_UNITS = 20, 120                    # pixels of finger and kernel units for each step of the wheel
 FRICTION, SLOWEST, FASTEST = 2.4, 26, 5200      # of the wheel left spinning: per second, pixels per second
 UNITS = 4.4                                     # of the virtual touchpad for each pixel: about its size on the screen
+ZOOM_STEP = 1.1                                 # how much wider two fingers get for each step of Ctrl and the wheel
 FINGERS_PER_NOTCH = 26                          # pixels of two fingers for each step
 
 
@@ -228,6 +229,8 @@ class Pad:
     def cancel(self):
         self._fingers.clear()
         self._held.clear()
+        if self._gesture == "zoom":
+            self.keyboard.release(KEYS["LEFTCTRL"])
         self.wheel.speed, self.locked, self._tapped, self._gesture, self._glide = 0.0, False, None, None, [0.0, 0.0]
         self.mouse.release_all()
         self.touchpad.release_all()
@@ -263,6 +266,8 @@ class Pad:
             self._point(dx, dy, seconds / len(fingers))
         elif self._gesture == "desktop":
             self._forward(fingers, "last")
+        elif self._gesture == "zoom":
+            self._zoom(fingers)
 
     def _decide(self, fingers, now):
         """Nothing happens until it is clear what the fingers want."""
@@ -277,7 +282,7 @@ class Pad:
             if along > 0 and least > TAP_SLOP * .4 and along > .5 * math.hypot(ax, ay) * math.hypot(bx, by):
                 self._gesture, self._trace = "scroll", []
             elif along < 0 and least > TAP_SLOP * .4 or most > TAP_SLOP * 2.6:  # one finger may stay where it is
-                self._gesture = "desktop"
+                self._gesture, self._zoomed = "zoom" if self.mouse.shy is True else "desktop", 0
             else:
                 return
         elif len(fingers) == 3 and self.config["pad_three"] == "drag":
@@ -290,6 +295,18 @@ class Pad:
         if self._gesture == "desktop":
             self._forward(fingers, "start")
             self._forward(fingers, "last")
+        elif self._gesture == "zoom":
+            self.keyboard.press(KEYS["LEFTCTRL"])
+            self._zoom(fingers)
+
+    def _zoom(self, fingers):
+        """GNOME interrupts a pinch at each touch on the screen, so there the programs get Ctrl and the wheel."""
+        if len(fingers) == 2:
+            wide = [max(20, math.dist(fingers[0][when], fingers[1][when])) for when in ("start", "last")]
+            units = round(NOTCH_UNITS * math.log(wide[1] / wide[0]) / math.log(ZOOM_STEP))
+            if abs(units - self._zoomed) >= NOTCH_UNITS / 4:
+                self.mouse.wheel(units - self._zoomed)
+                self._zoomed = units
 
     def _forward(self, fingers, when):
         """The fingers as they are, from the middle of where they started."""
@@ -315,6 +332,8 @@ class Pad:
             self.mouse.release("left")
         elif gesture == "desktop":
             self.touchpad.touch(None)
+        elif gesture == "zoom":
+            self.keyboard.release(KEYS["LEFTCTRL"])
         for finger in left:
             finger["kind"] = "late"
         self._gesture = None

@@ -101,6 +101,11 @@ class VirtualMouse(_Device):
     def move(self, dx, dy):
         self._send(*((_EV_REL, axis, value) for axis, value in ((_REL_X, dx), (_REL_Y, dy)) if value))
 
+    def nudge(self):
+        """Back and forth, going nowhere."""
+        for step in (1, -1):
+            self._send((_EV_REL, _REL_X, step))
+
     def wheel(self, units, sideways=False):
         """Old programs only know whole notches, new ones the fine movement: both are told."""
         fine, whole = (_REL_HWHEEL_FINE, _REL_HWHEEL) if sideways else (_REL_WHEEL_FINE, _REL_WHEEL)

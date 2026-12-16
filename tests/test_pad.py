@@ -140,6 +140,15 @@ class PadTest(unittest.TestCase):
             self.assertGreater(len(log), 10)
             self.assertEqual(self.mouse.take(), [])
 
+    def test_pinch_with_the_wheel_where_the_desktop_interrupts_it(self):
+        self.mouse.shy = True
+        x, y = (self.left + self.right) / 2, self.up
+        self.several((((x - 40, y), (x - 80, y)), ((x + 40, y), (x + 80, y))))
+        self.assertEqual(self.keys.take(), [("press", KEYS["LEFTCTRL"]), ("release", KEYS["LEFTCTRL"])])
+        units = sum(m[1] for m in self.mouse.take() if m[0] == "wheel")
+        self.assertAlmostEqual(units, 873, delta=40)  # twice as wide: seven steps of ten percent
+        self.assertEqual(self.touchpad.take(), [])
+
     def test_three_fingers(self):
         paths = [((self.left + i * 40, self.up), (self.left + i * 40 + 100, self.up + 20)) for i in range(3)]
         self.several(paths)

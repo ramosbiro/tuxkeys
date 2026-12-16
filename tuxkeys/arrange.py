@@ -91,10 +91,16 @@ class Arranger:
         screen = Gdk.Screen.get_default()
         if hasattr(screen, "get_active_window") and "X11" in type(screen).__name__:
             window = screen.get_active_window()
-            if window and window.get_state() & Gdk.WindowState.FULLSCREEN:
+            if window and self._covers(window):
                 window.unfullscreen()
                 window.maximize()
                 self.fitted = window
+
+    @staticmethod
+    def _covers(window):
+        """GDK does not know the state of the windows of others, but a full-screen one is as large as its monitor."""
+        frame, monitor = window.get_frame_extents(), window.get_display().get_monitor_at_window(window).get_geometry()
+        return frame.width >= monitor.width and frame.height >= monitor.height
 
     def _kwin(self, fit, identity="", height=0):
         """A short script, run once. It tells which window it changed through an action of this program."""

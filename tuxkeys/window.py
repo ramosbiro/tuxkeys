@@ -852,6 +852,7 @@ class KeyboardWindow(Gtk.Window):
         if self.pad.owns(pointer):
             if self.pad.up(pointer, time.monotonic()) and not self._spinning:
                 self.area.add_tick_callback(self._spin)
+            self.app.mouse.wake()
             self._refresh_pad()
             return
         if self.config["game"] and not self.panel and self.board.holds(pointer):
