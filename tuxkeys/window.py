@@ -27,7 +27,7 @@ CORNER, GRIPS = 34, 3000          # size of a corner grip, and for how long they
 LEAST_KEY, THUMB_PANE = 33, .37    # narrowest useful key in pixels; share of the screen for each thumb
 LONG_PRESS = 400                  # ms, less than any key repeat delay
 TAP = 130                         # ms: after this a touched space bar is held, not tapped
-EMOJI_ROW, SHORT_ROW = .86, .74   # height of these rows compared with a letter row
+EMOJI_ROW, SLIM_ROW, SHORT_ROW = .86, .52, .74   # height of these rows compared with a letter row
 SYMBOLS = "←↑↓→❖⌫⇧☰↵␣⇤⇥⇇⇉"
 TOOLS = (("full", "full"), ("float", "float"), ("split", "split"), ("one_hand", "hand"),
          ("resize", "resize"), ("edit", "edit"), ("undo", "undo"), ("game", "game"),
@@ -57,7 +57,7 @@ class KeyboardWindow(Gtk.Window):
         self.selecting, self.resizing, self.space, self.symbols, self.level = False, None, None, False, geometry.WHOLE
         self.strip, self.grid, self.cards = Scroller(vertical=False), Scroller(vertical=True), Cards()
         self.stickers = Stickers()
-        self.unit, self._image, self._awaited = 40, (None, None), None
+        self.unit, self._pad, self._image, self._awaited = 40, 0, (None, None), None
         self._origin, self._size, self._raw = (0, 0), (1, 1), (0, 0)  # of the keyboard inside the window; where the finger is on the screen
         self.layered = layer_shell_available()
         self.set_app_paintable(True)
@@ -102,6 +102,11 @@ class KeyboardWindow(Gtk.Window):
         return self.config["place"] == "split" and not self.panel
 
     @property
+    def _strip_height(self):
+        """The emoji row: open, folded away, or switched off in the settings."""
+        return (EMOJI_ROW if self.config["emoji_open"] else SLIM_ROW) if self.config["emoji_row"] else 0
+
+    @property
     def _see_through(self):
         """Split over a game, the game shows behind the keys."""
         return .42 if self.split and self.config["game"] else 1
@@ -141,8 +146,7 @@ class KeyboardWindow(Gtk.Window):
         width = screen.width if full else min(screen.width, round(height * (config["float_shape"] if floating else 245) / 100))
         if full:
             height = min(height, width * .46)  # portrait screens: keys stay squarish
-        if config["emoji_row"]:
-            height *= 1 + EMOJI_ROW / (5 + SHORT_ROW)
+        height *= 1 + self._strip_height / (5 + SHORT_ROW)
         if not config["function_row"]:
             height *= 1 - SHORT_ROW / (5 + SHORT_ROW)
         height = round(min(height, screen.height * .72)) + (HANDLE + EDGE + 2 * FRAME if floating else 0)
@@ -229,7 +233,7 @@ class KeyboardWindow(Gtk.Window):
         config = self.config
         width, height = self._extent()
         top, pad = (HANDLE - EDGE, EDGE + FRAME) if self.floating else (0, max(2, round(height * .012)))
-        inner = width - 2 * pad
+        inner, self._pad = width - 2 * pad, pad
         pane = inner * THUMB_PANE if self.split else inner
         marks = xkb.labels(*self.layout) or {}
         standard = geometry.standard_for(self.layout[0])
@@ -243,7 +247,7 @@ class KeyboardWindow(Gtk.Window):
         else:
             rows = geometry.phone_rows(lambda name: any(label.text[:1].isalpha() for label in marks.get(KEYS[name], ())[:2]), self.symbols)
         weights = [SHORT_ROW] * (self.level == geometry.WHOLE and config["function_row"]) + [1] * (len(rows) - (self.level == geometry.WHOLE and config["function_row"]))
-        strip = EMOJI_ROW if config["emoji_row"] or self.panel else 0
+        strip = EMOJI_ROW if self.panel else self._strip_height
         self.unit = (height - top - 2 * pad) / (sum(weights) + strip)
         y = top + pad
         self.keys = []
@@ -262,7 +266,11 @@ class KeyboardWindow(Gtk.Window):
             elif self.panel:
                 self.keys.append((pad, y, left, line, Key("", 0, "title", _("tools" if self.panel == "tools" else "edit"))))
             else:
-                self.strip.place(pad, y, pane if self.split else left, line, max(line * 1.05, 40))
+                fold = button * .6
+                left -= 0 if self.split else fold
+                self.keys.append((pad + (pane - fold if self.split else left), y, fold, line, Key("@fold", 0, "action", "fold" if config["emoji_open"] else "unfold")))
+                self.strip.place(pad, y, (pane - fold if self.split else left) if config["emoji_open"] else 0, line, max(line * 1.05, 40))
+                left += 0 if self.split else fold
             for index, (name, icon) in enumerate(buttons):
                 self.keys.append((pad + left + index * button, y, button, line, Key("@panel:" + name, 0, "action", icon)))
             y += line
@@ -711,7 +719,7 @@ class KeyboardWindow(Gtk.Window):
             self.clipboard.clear()
             self.cards.show(self.clipboard.items)
         elif action:
-            {"@layout": self.next_layout, "@size": self.toggle_width, "@settings": self.app.open_settings, "@hide": self.hide}[action]()
+            {"@layout": self.next_layout, "@size": self.toggle_width, "@settings": self.app.open_settings, "@hide": self.hide, "@fold": self.fold_emoji}[action]()
         else:
             self.board.release(pointer)
         self.area.queue_draw()
@@ -755,7 +763,7 @@ class KeyboardWindow(Gtk.Window):
         side, level = corner
         wanted_w, wanted_h = width + right * side, height - up * level
         config = self.config
-        rows = (1 + EMOJI_ROW / (5 + SHORT_ROW) * config["emoji_row"]) * (1 - SHORT_ROW / (5 + SHORT_ROW) * (not config["function_row"]))
+        rows = (1 + self._strip_height / (5 + SHORT_ROW)) * (1 - SHORT_ROW / (5 + SHORT_ROW) * (not config["function_row"]))
         config["float_height"] = min(65, max(16, (wanted_h - HANDLE - EDGE - 2 * FRAME) / rows * 100 / screen.height))
         config["float_shape"] = min(400, max(80, (wanted_w - 2 * FRAME) * 10000 / (config["float_height"] * screen.height)))
         self.place()
@@ -772,6 +780,10 @@ class KeyboardWindow(Gtk.Window):
         self.symbols = False
         if self.panel:
             self.toggle_panel()
+
+    def fold_emoji(self):
+        self.config.change(emoji_open=not self.config["emoji_open"])
+        self.place()
 
     def toggle_width(self):
         self.set_place("full" if self.config["place"] != "full" else "float")
@@ -826,7 +838,7 @@ class KeyboardWindow(Gtk.Window):
     def _background(self, cr, width, height, colors):
         config, alpha = self.config, self.config["opacity"] / 100 * self._see_through
         if self.split:
-            pane = self.strip.width + 2 * self.strip.x if self.strip.width else width * THUMB_PANE
+            pane = (width - 2 * self._pad) * THUMB_PANE + 2 * self._pad
             for x in (0, width - pane):
                 theme.rounded(cr, x, 0, pane, height, 14)
                 cr.set_source_rgba(*colors["background"], alpha)
@@ -952,7 +964,7 @@ class KeyboardWindow(Gtk.Window):
             self._icon(cr, key.legend[0], x + w / 2, y + h * .36, self.unit * .38, colors["accent" if on else "text"])
             self._text(cr, key.legend[1], x + w / 2, y + h * .76, self.unit * .27, colors["text"], w * .9)
         elif key.kind == "action":
-            self._icon(cr, key.legend, x + w / 2, y + h / 2, self.unit * .30, colors["text"])
+            self._icon(cr, key.legend, x + w / 2, y + h / 2, min(self.unit * .30, h * .44), colors["text"])
         elif key.kind == "char":
             center, top, bottom, dead = self._legend(key, marks, *modifiers)
             top, bottom = top if config["show_shift"] else "", bottom if config["show_altgr"] else ""
@@ -1031,6 +1043,11 @@ class KeyboardWindow(Gtk.Window):
                 cr.stroke()
                 cr.arc(knob * r, y, s * .14, 0, turn)
                 cr.fill()
+        elif name in ("fold", "unfold"):
+            tip = r * (.35 if name == "fold" else -.35)
+            cr.move_to(-r * .7, -tip)
+            cr.line_to(0, tip)
+            cr.line_to(r * .7, -tip)
         elif name == "hide":  # keyboard going down
             cr.rectangle(-r, -r * .85, 2 * r, r)
             cr.move_to(-r * .4, r * .5)
@@ -1143,7 +1160,7 @@ class KeyboardWindow(Gtk.Window):
     def _landing(self, cr, colors):
         """Shows on the screen where the keyboard will dock."""
         width, height = self.area.get_allocated_width(), self.area.get_allocated_height()
-        tall = min(height * .72, height * self.config["height"] / 100 * (1 + EMOJI_ROW / (5 + SHORT_ROW) * self.config["emoji_row"]))
+        tall = min(height * .72, height * self.config["height"] / 100 * (1 + self._strip_height / (5 + SHORT_ROW)))
         hand = min(width, height * self.config["height"] / 100 * 2.45)
         places = {"full": [(0, height - tall, width)], "top": [(0, 0, width)], "left": [(0, height - tall, hand)], "right": [(width - hand, height - tall, hand)],
                   "split": [(0, height - tall, width * THUMB_PANE), (width * (1 - THUMB_PANE), height - tall, width * THUMB_PANE)]}
