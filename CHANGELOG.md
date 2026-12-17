@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.7 (2026-12-16)
+
+- The settings tell that the gamepad icon in the menu opens this same program.
+
 ## 0.3.6 (2026-12-16)
 
 - Themes of your own: letters and numbers, symbols and special keys have each their colors, for the key, the letter and the border. What you do not choose follows the letters, so nothing changes in the themes you have.

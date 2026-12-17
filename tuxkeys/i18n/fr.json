@@ -103,6 +103,7 @@
  "joy_floating": "Apparaissent sous le pouce",
  "joy_guide": "Bouton principal",
  "joy_hold": "Tant que je maintiens",
+ "joy_icon": "L’icône de la manette dans le menu ouvre ce même programme.",
  "joy_keyboard": "Clavier",
  "joy_layout_n": "Disposition {n}",
  "joy_layouts": "Dispositions",

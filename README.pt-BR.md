@@ -16,10 +16,10 @@ A maioria dos teclados na tela imita o celular: letras e pouco mais. O TuxKeys �
 - **Modo jogo.** W A S D acesas, teclas que ficam presas enquanto você toca, troca de direção sem levantar o dedo e o jogo visível atrás do teclado dividido. Do toque à tecla em 0,27 ms (mediana de 800 toques simulados na nossa máquina de teste).
 - **Joystick na tela.** Analógicos, direcional, A B X Y, ombros e gatilhos por cima do jogo, nas laterais ou embaixo. Os jogos enxergam um controle de Xbox 360. Veja [abaixo](#o-joystick).
 - **Touchpad ao lado das teclas**, do lado que você quiser: clique por metade, arrastar, rolar, pinça, gestos de três e quatro dedos, rodinha entre os dois cliques e oito botões que seguram uma tecla ou tocam uma macro.
-- **Jogos em tela cheia.** O teclado fica por cima, com a transparência que você quiser, ou o jogo sobe e o teclado ocupa a parte de baixo.
+- **Jogos em tela cheia.** O teclado fica por cima, com a transparência que você quiser (o teclado todo, só as teclas ou só o fundo, até zero), ou o jogo sobe e o teclado ocupa a parte de baixo.
 - **Ditado por voz, sem internet**, em 31 idiomas. Baixe a voz uma vez; daí em diante, o que você fala nunca sai do computador.
 - **Contas.** Logins e senhas digitados com um toque, guardados no cofre do seu sistema, nunca copiados, mostrados ou postos no backup.
-- **Do seu jeito.** Doze temas prontos e quantos seus você quiser, com todas as cores, degradê ou foto, formatos e fontes. Um arquivo de backup traz tudo de volta.
+- **Do seu jeito.** Doze temas prontos e quantos seus você quiser, com todas as cores, degradê ou foto, formatos e fontes. Letras e números, símbolos e teclas especiais têm cores próprias, na tecla, na letra e na borda. Um arquivo de backup traz tudo de volta.
 - **O formato certo.** ANSI, ISO, ABNT2 brasileiro, JIS japonês e KS coreano, com interface em 81 idiomas.
 
 ## Instalar
@@ -35,13 +35,13 @@ Baixe o pacote na [versão mais recente](https://github.com/ramosbiro/tuxkeys/re
 | Arch, CachyOS | `makepkg -si` com [este PKGBUILD](packaging/PKGBUILD) |
 | Sem mexer no sistema | `make install-user` na pasta do código |
 
-Abra o **TuxKeys** pelo menu. O mesmo ícone esconde. Para um atalho ou botão do aparelho, use `tuxkeys toggle`.
+Abra o **TuxKeys** pelo menu. O mesmo ícone esconde. É um programa só, com dois ícones: o **TuxKeys Joystick** é um atalho que abre direto o [joystick](#o-joystick). Para um atalho ou botão do aparelho, use `tuxkeys toggle`.
 
 ## O joystick
 
 ![O joystick por cima de um jogo](docs/shots/gamepad.webp)
 
-Abra o **TuxKeys Joystick** pelo menu, ou pelas ferramentas do teclado, antes do jogo. O botãozinho com dois controles deslizantes, embaixo, abre o menu dele: opacidade, tamanho de todos os botões, disposições.
+Abra o **TuxKeys Joystick** pelo menu, ou pelas ferramentas do teclado, antes do jogo. É o mesmo programa: configurações, backup e atualização são um só, e os botões dele podem apertar teclas, mover o mouse ou tocar as suas macros. O botãozinho com dois controles deslizantes, embaixo, abre o menu dele: opacidade, tamanho de todos os botões, disposições.
 
 - **Editar controle** deixa todos os botões amarelos. Toque num deles e ele fica verde: arraste para onde quiser, puxe o canto ou use dois dedos para mudar o tamanho. Dá para duplicar, remover e adicionar botões, analógicos e direcionais.
 - **Alterar função** dá ao botão qualquer comando do joystick, do mouse ou do teclado, vários apertados juntos ou um depois do outro, como macro. Ele pode valer enquanto você segura, ligar e desligar, ou repetir.

@@ -702,7 +702,7 @@ class SettingsWindow(Gtk.Window):
         start = Gtk.Button(label=_("joy_open"), halign=Gtk.Align.START)
         start.get_style_context().add_class("main")
         start.connect("clicked", lambda _b: (self.app.open_joystick(), self.destroy()))
-        page.pack_start(card(label(_("joystick"), "heading"), label(_("joy_note"), "soft", wrap=True), start), False, False, 0)
+        page.pack_start(card(label(_("joystick"), "heading"), label(_("joy_note"), "soft", wrap=True), start, label(_("joy_icon"), "soft", wrap=True)), False, False, 0)
 
         place = self._choice([(p, _("joy_" + p)) for p in gamepad.PLACES], config["joy_place"], lambda p: self.app.joystick.set_place(p) if self.app.joystick else config.change(joy_place=p))
         sizes = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 40, 120, 1)

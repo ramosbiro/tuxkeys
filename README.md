@@ -19,7 +19,7 @@ Most on-screen keyboards copy a phone: letters, and little else. TuxKeys is a PC
 - **Games in full screen.** The keyboard stays above them, as transparent as you like, or the game moves up and the keyboard takes the room below.
 - **Voice typing, offline**, in 31 languages. Download a voice once; from then on, what you say never leaves the computer.
 - **Accounts.** Logins and passwords typed with one touch, kept in the keyring of your system, never copied, shown or put in the backup.
-- **Yours.** Twelve themes, and as many of your own as you want, with every color, gradients or a photo, shapes and fonts. One backup file brings everything back.
+- **Yours.** Twelve themes, and as many of your own as you want, with every color, gradients or a photo, shapes and fonts. Letters and numbers, symbols and special keys have each their colors, for the key, the letter and the border. One backup file brings everything back.
 - **The right shape.** ANSI, ISO, Brazilian ABNT2, Japanese JIS and Korean KS, with an interface in 81 languages.
 
 ## Install
@@ -35,7 +35,7 @@ Download the package from the [latest release](https://github.com/ramosbiro/tuxk
 | Arch, CachyOS | `makepkg -si` with [this PKGBUILD](packaging/PKGBUILD) |
 | Without touching the system | `make install-user` in the source folder |
 
-Open **TuxKeys** from the menu. The same icon hides it. For a shortcut or a hardware button, use `tuxkeys toggle`.
+Open **TuxKeys** from the menu. The same icon hides it. It is one program with two icons: **TuxKeys Gamepad** is a shortcut that goes straight to the [gamepad](#the-gamepad). For a shortcut or a hardware button, use `tuxkeys toggle`.
 
 ## Gestures worth knowing
 
@@ -44,7 +44,8 @@ Open **TuxKeys** from the menu. The same icon hides it. For a shortcut or a hard
 | Show or hide the emoji in the bar | Touch the smile. Hold it for all the emoji |
 | Switch the layout, or add one | Touch the globe. Hold it for the list |
 | Float, split, resize, game mode | Open the tools, the four squares |
-| Change the opacity over a game | Slide along the percentage in the bar. Touch it for the speed of the pointer |
+| Change the opacity | Open the tools and touch Opacity: the whole keyboard, the keys or the background, each down to zero. In game mode, slide along the percentage in the bar |
+| Show or hide the touchpad | Touch its button in the bar |
 | Dock a floating keyboard | Drag it against the bottom, the top, a side (split) or a low corner (one hand) |
 | Pin or remove a copy, pick a skin tone, save a favorite | Hold it |
 
@@ -52,7 +53,7 @@ Open **TuxKeys** from the menu. The same icon hides it. For a shortcut or a hard
 
 ![The gamepad over a game](docs/shots/gamepad.webp)
 
-Open **TuxKeys Gamepad** from the menu, or the tools of the keyboard, before the game. The small button with two sliders, at the bottom, opens its menu: opacity, size of all the buttons, layouts.
+Open **TuxKeys Gamepad** from the menu, or the tools of the keyboard, before the game. It is the same program: settings, themes, backup and updates are shared, and its buttons can press keys, move the mouse or play your macros. The small button with two sliders, at the bottom, opens its menu: opacity, size of all the buttons, layouts.
 
 - **Edit controls** turns every control yellow. Touch one and it turns green: drag it anywhere, pull its corner or use two fingers to resize it. Duplicate, remove, or add buttons, sticks and directional pads.
 - **Change function** gives a button any command of the gamepad, the mouse or the keyboard, several pressed together, or one after the other as a macro. It can stay pressed while you hold it, switch on and off, or repeat.

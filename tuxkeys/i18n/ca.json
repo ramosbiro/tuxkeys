@@ -103,6 +103,7 @@
  "joy_floating": "Apareixen sota el polze",
  "joy_guide": "Botó principal",
  "joy_hold": "Mentre el mantinc premut",
+ "joy_icon": "La icona del gamepad al menú obre aquest mateix programa.",
  "joy_keyboard": "Teclat",
  "joy_layout_n": "Disposició {n}",
  "joy_layouts": "Disposicions",

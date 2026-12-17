@@ -103,6 +103,7 @@
  "joy_floating": "Appear under the thumb",
  "joy_guide": "Main button",
  "joy_hold": "While I hold",
+ "joy_icon": "The gamepad icon in the menu opens this same program.",
  "joy_keyboard": "Keyboard",
  "joy_layout_n": "Layout {n}",
  "joy_layouts": "Layouts",

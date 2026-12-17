@@ -103,6 +103,7 @@
  "joy_floating": "Aparecen bajo el pulgar",
  "joy_guide": "Botón principal",
  "joy_hold": "Mientras lo mantengo",
+ "joy_icon": "El icono del gamepad en el menú abre este mismo programa.",
  "joy_keyboard": "Teclado",
  "joy_layout_n": "Distribución {n}",
  "joy_layouts": "Distribuciones",

@@ -103,6 +103,7 @@
  "joy_floating": "Başparmağın altında belirir",
  "joy_guide": "Guide düğmesi",
  "joy_hold": "Basılı tuttuğum sürece",
+ "joy_icon": "Menüdeki gamepad simgesi bu aynı programı açar.",
  "joy_keyboard": "Klavye",
  "joy_layout_n": "Düzen {n}",
  "joy_layouts": "Düzenler",

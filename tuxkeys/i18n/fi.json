@@ -103,6 +103,7 @@
  "joy_floating": "Ilmestyvät peukalon alle",
  "joy_guide": "Pääpainike",
  "joy_hold": "Niin kauan kuin pidän",
+ "joy_icon": "Valikon gamepad-kuvake avaa tämän saman ohjelman.",
  "joy_keyboard": "Näppäimistö",
  "joy_layout_n": "Asettelu {n}",
  "joy_layouts": "Asettelut",
