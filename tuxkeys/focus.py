@@ -1,10 +1,28 @@
-"""Notices when a text field gets the focus, through the accessibility bus (AT-SPI)."""
+"""Notices which field gets the focus, through the accessibility bus (AT-SPI), and tells what kind of field it is."""
+from collections import namedtuple
+from urllib.parse import urlsplit
+
 from gi.repository import Gio, GLib
+
+# place: "https://shop.example" on the web, the name of the program elsewhere. key: what the page calls the field.
+Field = namedtuple("Field", "editable secret place key hint")
+ELSEWHERE = Field(False, False, "", "", "")
+
+
+def origin(address):
+    """What tells one site from another: the scheme, the host and the port. Nothing for files and inner pages."""
+    parts = urlsplit(address or "")
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}".lower() if parts.scheme in ("http", "https") and parts.hostname else ""
 
 
 class FocusWatcher:
-    def __init__(self, callback):
-        self._callback, self._listener = callback, None
+    """`callback(field, text)` at each change of focus, with what the field before had if `reads(field)` wanted it.
+    The methods ask about the field that has the focus now."""
+
+    EVENTS = ("object:state-changed:focused", "window:deactivate", "document:load-complete")
+
+    def __init__(self, callback, reads=lambda field: False):
+        self._callback, self._reads, self._listener, self._source, self.field = callback, reads, None, None, ELSEWHERE
 
     def start(self):
         if self._listener:
@@ -16,20 +34,143 @@ class FocusWatcher:
             # toolkits only publish their widgets once somebody asks for accessibility
             Gio.bus_get_sync(Gio.BusType.SESSION).call_sync("org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "Set",
                                                            GLib.Variant("(ssv)", ("org.a11y.Status", "IsEnabled", GLib.Variant("b", True))), None, 0, 1000)
+            Atspi.set_timeout(400, 2000)  # a program that hangs must not hang the keyboard
             self._atspi = Atspi
-            self._listener = Atspi.EventListener.new(self._focused)
-            self._listener.register("object:state-changed:focused")
+            self._listener = Atspi.EventListener.new(self._event)
+            for name in self.EVENTS:
+                self._listener.register(name)
         except (ImportError, ValueError, GLib.Error):
             self._listener = None  # no accessibility stack: opening by hand still works
 
     def stop(self):
         if self._listener:
-            self._listener.deregister("object:state-changed:focused")
+            for name in self.EVENTS:
+                self._listener.deregister(name)
             self._listener = None
 
-    def _focused(self, event, *_data):
+    def _event(self, event, *_data):
         try:
-            if event.detail1 and event.source:
-                self._callback(event.source.get_state_set().contains(self._atspi.StateType.EDITABLE))
+            if event.type.startswith("object:state-changed"):
+                if event.detail1 and event.source:
+                    self._change(event.source, self._describe(event.source))
+                elif event.source and event.source == self._source:
+                    self._change(None, ELSEWHERE)
+            elif self._source and event.type.startswith("window:deactivate"):
+                if event.source.get_process_id() == self._source.get_process_id():
+                    self._change(None, ELSEWHERE)  # the next window may not tell anything
         except GLib.Error:
-            pass  # the application went away meanwhile
+            self._change(None, ELSEWHERE)  # the application went away meanwhile
+
+    def _change(self, source, field):
+        before = self.field
+        text = self.text() if before.editable and not before.secret and self._reads(before) else ""
+        self._source, self.field = source, field
+        if field != before or source:
+            self._callback(field, text)
+
+    def _describe(self, source):
+        editable, role = source.get_state_set().contains(self._atspi.StateType.EDITABLE), source.get_role()
+        if not editable:
+            return ELSEWHERE._replace(place=self._place(source))
+        known = source.get_attributes() or {}
+        words = [known.get(name, "") for name in ("html-input-name", "name", "id", "text-input-type", "placeholder-text", "placeholder")] + [source.get_name() or ""]
+        return Field(True, role == self._atspi.Role.PASSWORD_TEXT, self._place(source), known.get("html-input-name") or known.get("name") or known.get("id") or source.get_name() or "",
+                     " ".join(word for word in words if word))
+
+    def _place(self, source):
+        document = source
+        for _step in range(80):
+            if document is None:
+                break
+            if document.get_role() in (self._atspi.Role.DOCUMENT_WEB, self._atspi.Role.DOCUMENT_FRAME):
+                known = self._atspi.Document.get_attributes(document) if hasattr(self._atspi.Document, "get_attributes") else self._atspi.Document.get_document_attributes(document)
+                known = known or {}
+                return origin(known.get("DocURL") or known.get("URI") or known.get("docurl"))
+            document = document.get_parent()
+        program = source.get_application()
+        return (program.get_name() or "") if program else ""
+
+    # ---- about the field that has the focus ------------------------------
+
+    def still(self, field):
+        """Before typing a secret: is that field the one with the focus, in the same place? Asked anew, not remembered."""
+        try:
+            if not self._source or field != self.field:
+                return False
+            self._source.clear_cache()
+            return self._source.get_state_set().contains(self._atspi.StateType.FOCUSED) and self._describe(self._source) == field
+        except GLib.Error:
+            return False
+
+    def length(self):
+        """How many characters the field has, also when it shows only dots. None when nobody knows."""
+        try:
+            count = self._atspi.Text.get_character_count(self._source) if self._source else -1
+            return count if count >= 0 else None
+        except GLib.Error:
+            return None
+
+    def text(self):
+        """What is written in it. Never asked of a password field."""
+        if self.field.secret or not self._source:
+            return ""
+        try:
+            return (self._atspi.Text.get_text(self._source, 0, -1) or "").replace("￼", "").strip()
+        except GLib.Error:
+            return ""
+
+    def text_before(self):
+        """The field above the password, when the page or the browser had already filled it."""
+        try:
+            here, found = self._source, ""
+            for _step in range(6):
+                here = here.get_parent() if here else None
+                if not here or found:
+                    break
+                found = self._last_text(here, 0)[0]
+            return found
+        except GLib.Error:
+            return ""
+
+    def to_password(self):
+        """Moves the focus to the password field of the same form."""
+        try:
+            here = self._source
+            for _step in range(6):
+                here = here.get_parent() if here else None
+                found = self._password_in(here, 0) if here else None
+                if found:
+                    return self._atspi.Component.grab_focus(found)
+        except GLib.Error:
+            pass
+        return False
+
+    def _password_in(self, parent, depth):
+        for index in range(min(parent.get_child_count(), 40)):
+            child = parent.get_child_at_index(index)
+            if child is None:
+                continue
+            if child.get_role() == self._atspi.Role.PASSWORD_TEXT and child.get_state_set().contains(self._atspi.StateType.SHOWING):
+                return child
+            found = self._password_in(child, depth + 1) if depth < 4 else None
+            if found:
+                return found
+        return None
+
+    def _last_text(self, parent, depth):
+        """(the last text written before the focused field, was that field reached)."""
+        found = ""
+        for index in range(min(parent.get_child_count(), 40)):
+            child = parent.get_child_at_index(index)
+            if child is None:
+                continue
+            if child == self._source:
+                return found, True
+            if child.get_role() == self._atspi.Role.ENTRY:
+                found = (self._atspi.Text.get_text(child, 0, -1) or "").replace("￼", "").strip() or found
+            elif depth < 4:
+                text, reached = self._last_text(child, depth + 1)
+                found = text or found
+                if reached:
+                    return found, True
+        return found, False

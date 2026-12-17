@@ -17,10 +17,11 @@ from .config import Config  # noqa: E402
 from .focus import FocusWatcher  # noqa: E402
 from .i18n import _  # noqa: E402
 from .rival import PlasmaKeyboard  # noqa: E402
+from .loginbar import LoginBar  # noqa: E402
 from .update import Updater  # noqa: E402
 from .settings import SettingsWindow  # noqa: E402
 from .uinput import UInputError, VirtualGamepad, VirtualKeyboard, VirtualMouse, VirtualTouchpad  # noqa: E402
-from .window import KeyboardWindow  # noqa: E402
+from .window import ACCENTS, KeyboardWindow  # noqa: E402
 
 STARTS_BEFORE_ASKING = 20
 AUTOSTART = """[Desktop Entry]
@@ -147,8 +148,11 @@ class App(Gtk.Application):
         self.gamepad = GamepadDevice(lambda strong, weak: self.joystick and self.joystick.shake(strong, weak))
         source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
         self.arranger = Arranger(self)
+        self.watcher = FocusWatcher(self._field_focused, lambda field: self.logins.leaving(field))
         self.window = KeyboardWindow(self, Board(self.device), source, self.config)
-        self.watcher = FocusWatcher(self._field_focused)
+        self.logins = LoginBar(self, self.window, self.watcher, ACCENTS)
+        self.window.logins = self.logins
+        self.set_logins(self.config["logins"], remember=False)
         self.rival = PlasmaKeyboard(self.config)
         self.rival.resume()  # in case the last run ended badly
         if self.auto_show:
@@ -271,7 +275,7 @@ class App(Gtk.Application):
         """Opening by itself needs TuxKeys waiting in the background from the login on."""
         if remember:
             self.config.change(auto_show=active)
-        (self.watcher.start if active else self.watcher.stop)()
+        (self.watcher.start if active or self.config["logins"] else self.watcher.stop)()
         path = os.path.join(GLib.get_user_config_dir(), "autostart", APP_ID + ".desktop")
         try:
             if active and not os.path.exists(path):
@@ -289,9 +293,17 @@ class App(Gtk.Application):
         path = os.path.abspath(sys.argv[0])
         return path if os.path.basename(path) == "tuxkeys" and path.startswith(os.path.expanduser("~") + os.sep) else "tuxkeys"
 
-    def _field_focused(self, editable):
-        if editable and not (self.joystick and self.joystick.get_visible()):
+    def _field_focused(self, field, text):
+        if field.editable and self.auto_show and not (self.joystick and self.joystick.get_visible()):
             self.show()
+        self.logins.moved(field, text)
+
+    def set_logins(self, active, remember=True):
+        if remember:
+            self.config.change(logins=active)
+        (self.watcher.start if active or self.auto_show else self.watcher.stop)()
+        if not active:
+            self.logins.hidden()
 
     # ---- settings and links ------------------------------------------------
 

@@ -8,6 +8,8 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 from . import gamepad, pad, store, theme, voice, words, xkb
 from .about import build_about
 from .accounts import NoKeyring
+from .browsers import set_option
+from .logins import address, plain, site
 from .config import DEFAULTS, LOOK
 from .i18n import _, language
 from .keycodes import KEYS
@@ -900,50 +902,108 @@ class SettingsWindow(Gtk.Window):
     # ---- accounts --------------------------------------------------------
 
     def _accounts(self):
-        page, rows, problem = box(16), box(6), label("", "soft", wrap=True)
-        fields = [Gtk.Entry(placeholder_text=_(text)) for text in ("account_name", "login", "password")]
-        fields[2].set_visibility(False)
-        fields[2].set_input_purpose(Gtk.InputPurpose.PASSWORD)
-        save = Gtk.Button(label=_("account_save"), halign=Gtk.Align.START)
-        save.get_style_context().add_class("main")
-        keyring = self.keyboard.accounts
-
-        def refresh():
-            for child in rows.get_children():
-                rows.remove(child)
-            try:
-                found = keyring.list()
-                problem.set_text("")
-            except NoKeyring:
-                found = []
-                problem.set_text(_("account_no_keyring"))
-            for account in found:
-                row, button = box(10, True), Gtk.Button(label=_("remove"))
-                row.pack_start(label(account.name), False, False, 0)
-                row.pack_start(label(account.login, "soft"), True, True, 0)
-                button.connect("clicked", lambda _b, a=account: attempt(keyring.remove, a))
-                row.pack_end(button, False, False, 0)
-                rows.pack_start(row, False, False, 0)
-            rows.show_all()
+        """The passwords, by site. One shows only while somebody holds it open, and is read from the keyring at that moment."""
+        config, keyring, page, rows, problem = self.config, self.keyboard.accounts, box(16), box(10), label("", "soft", wrap=True)
+        find, self._opened = Gtk.SearchEntry(placeholder_text=_("search")), None
 
         def attempt(action, *arguments):
             try:
                 action(*arguments)
-                refresh()
+                problem.set_text("")
                 return True
             except NoKeyring:
                 problem.set_text(_("account_no_keyring"))
                 return False
+            finally:
+                self.app.logins.forget()
 
-        def keep(_button):
-            name, login, password = (field.get_text() for field in fields)
-            if name.strip() and password and attempt(keyring.add, name.strip(), login.strip(), password):
-                for field in fields:
-                    field.set_text("")
-        save.connect("clicked", keep)
-        refresh()
-        page.pack_start(card(label(_("accounts"), "heading"), label(_("account_note"), "soft", wrap=True), rows, problem), False, False, 0)
-        page.pack_start(card(label(_("account_add"), "heading"), *fields, save), False, False, 0)
+        def editor(account):
+            """Login and password of one account, or of a new one."""
+            name, login, password = (Gtk.Entry(placeholder_text=_(text), hexpand=True) for text in ("login_site", "login", "password"))
+            password.set_visibility(False)
+            password.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+            password.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic")
+            password.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, _("login_show"))
+
+            def show(*_event):
+                if account and not password.get_text():
+                    attempt(lambda: password.set_text(keyring.password(account)))
+                password.set_visibility(not password.get_visibility())
+            password.connect("icon-press", show)
+            save = Gtk.Button(label=_("joy_save"))
+            save.get_style_context().add_class("main")
+
+            def keep(_button):
+                if account:
+                    done = password.get_text() or login.get_text().strip() != account.login
+                    done = done and attempt(lambda: keyring.change(account, login.get_text().strip(), password.get_text() or keyring.password(account)))
+                else:
+                    where = name.get_text().strip()
+                    place = address(where)
+                    done = where and password.get_text() and attempt(keyring.add, site(place) if place else where, login.get_text().strip(), password.get_text(), place)
+                if done or account:
+                    self._opened = None
+                    self.refresh_accounts()
+            save.connect("clicked", keep)
+            buttons = box(8, True)
+            buttons.pack_start(save, False, False, 0)
+            if account:
+                login.set_text(account.login)
+                remove = Gtk.Button(label=_("remove"))
+                remove.connect("clicked", lambda _b: attempt(keyring.remove, account) and (setattr(self, "_opened", None), self.refresh_accounts()))
+                buttons.pack_start(remove, False, False, 0)
+            column = box(8)
+            for widget in ([] if account else [name]) + [login, password, buttons]:
+                column.pack_start(widget, False, False, 0)
+            return column
+
+        def refresh():
+            for child in rows.get_children():
+                rows.remove(child)
+            found, wanted = self.app.logins.accounts(), plain(find.get_text())
+            before = None
+            for account in sorted(found, key=lambda one: (one.name.casefold(), one.login)):
+                if wanted not in plain(account.name + " " + account.login):
+                    continue
+                if account.name != before:
+                    rows.pack_start(label(account.name), False, False, 0)
+                    before = account.name
+                button, line_ = Gtk.Button(), box(10, True)
+                line_.pack_start(label(account.login or "—"), True, True, 0)
+                line_.pack_end(label("••••••", "soft"), False, False, 0)
+                button.add(line_)
+                button.connect("clicked", lambda _b, path=account.path: (setattr(self, "_opened", None if self._opened == path else path), refresh()))
+                rows.pack_start(button, False, False, 0)
+                if self._opened == account.path:
+                    rows.pack_start(editor(account), False, False, 0)
+            for place in config["logins_never"]:
+                again, line_ = Gtk.Button(label=_("remove")), box(10, True)
+                line_.pack_start(label(f'{site(place)}: {_("login_never").lower()}', "soft"), True, True, 0)
+                line_.pack_end(again, False, False, 0)
+                again.connect("clicked", lambda _b, p=place: (config.change(logins_never=[one for one in config["logins_never"] if one != p]), refresh()))
+                rows.pack_start(line_, False, False, 0)
+            find.set_visible(len(found) > 5)
+            rows.show_all()
+
+        def browsers(active):
+            set_option(active)
+            config.change(logins_browsers=active)
+        find.set_no_show_all(True)
+        find.connect("search-changed", lambda _e: refresh())
+        new = box(8)
+
+        def blank():
+            for child in new.get_children():
+                new.remove(child)
+            new.pack_start(editor(None), False, False, 0)
+            new.show_all()
+        self.refresh_accounts = lambda: (refresh(), blank())
+        self.refresh_accounts()
+        page.pack_start(card(label(_("accounts"), "heading"), label(_("account_note"), "soft", wrap=True),
+                             self._switch(_("logins_on"), config["logins"], self.app.set_logins),
+                             self._switch(_("logins_browsers"), config["logins_browsers"], browsers), label(_("logins_browsers_note"), "soft", wrap=True)), False, False, 0)
+        page.pack_start(card(find, rows, problem), False, False, 0)
+        page.pack_start(card(label(_("account_add"), "heading"), new), False, False, 0)
         return page
 
     # ---- backup ----------------------------------------------------------

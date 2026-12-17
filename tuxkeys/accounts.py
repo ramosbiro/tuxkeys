@@ -1,13 +1,14 @@
 """Logins kept in the keyring of the desktop (GNOME Keyring, KWallet, KeePassXC), through the Secret Service.
 
-A password is only read at the moment it is typed. It never goes to a file, to the clipboard or to the screen,
-and it is not in the backup either.
+A password is only read at the moment it is typed, compared or shown because somebody asked. It never goes to a file
+or to the clipboard, and it is not in the backup either.
 """
 from collections import namedtuple
 
 from gi.repository import Gio, GLib
 
-Account = namedtuple("Account", "path name login")
+# place: the address or the program it belongs to, empty for one that is only typed by hand. key: the field of the login
+Account = namedtuple("Account", "path name login place key", defaults=("", ""))
 _BUS, _ROOT, _SERVICE = "org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service"
 _MARK = {"application": "tuxkeys", "kind": "account"}
 PATIENCE = 120      # seconds for the user to unlock the keyring
@@ -81,17 +82,23 @@ class Accounts:
         found = []
         for path in free + locked:
             attributes = self._property(path, "org.freedesktop.Secret.Item", "Attributes")
-            found.append(Account(path, attributes.get("name", "?"), attributes.get("login", "")))
+            found.append(Account(path, attributes.get("name", "?"), attributes.get("login", ""), attributes.get("place", ""), attributes.get("field", "")))
         return sorted(found, key=lambda account: (account.name.casefold(), account.login))
 
-    def add(self, name, login, password):
+    def add(self, name, login, password, place="", key=""):
         """The same name and login replace the old password."""
-        session, place = self._open(), self._collection()
+        session, collection = self._open(), self._collection()
         properties = {"org.freedesktop.Secret.Item.Label": GLib.Variant("s", f"TuxKeys: {name}"),
-                      "org.freedesktop.Secret.Item.Attributes": GLib.Variant("a{ss}", {**_MARK, "name": name, "login": login})}
+                      "org.freedesktop.Secret.Item.Attributes": GLib.Variant("a{ss}", {**_MARK, "name": name, "login": login, **({"place": place, "field": key} if place else {})})}
         secret = (session, b"", password.encode(), "text/plain; charset=utf8")
-        _path, prompt = self._call(place, "org.freedesktop.Secret.Collection", "CreateItem", GLib.Variant("(a{sv}(oayays)b)", (properties, secret, True)), "(oo)").unpack()
+        _path, prompt = self._call(collection, "org.freedesktop.Secret.Collection", "CreateItem", GLib.Variant("(a{sv}(oayays)b)", (properties, secret, True)), "(oo)").unpack()
         self._ask(prompt)
+
+    def change(self, account, login, password):
+        """New login or password for the same place. Attributes tell one item from another, so the old one leaves at the end."""
+        self.add(account.name, login, password, account.place, account.key)
+        if login != account.login:
+            self.remove(account)
 
     def remove(self, account):
         self._ask(self._call(account.path, "org.freedesktop.Secret.Item", "Delete", None, "(o)").unpack()[0])
