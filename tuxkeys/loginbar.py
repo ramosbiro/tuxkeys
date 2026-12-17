@@ -162,8 +162,14 @@ class LoginBar:
         except NoKeyring:
             self.keyboard.tell(_("account_no_keyring"))
             return
+        self._write(field, account, secret, text, 8)
+
+    def _write(self, field, account, secret, text, tries):
         if field.secret != secret or field.place != account.place or not self.focus.still(field):
-            self._show("", [])
+            if tries and field.place == account.place:  # a window of the keyring may be closing: the focus comes back
+                self.app.later(250, lambda: self._write(field, account, secret, text, tries - 1))
+            else:
+                self._show("", [])
             return
         if self.focus.length():
             self.keyboard.select_all()
@@ -185,13 +191,12 @@ class LoginBar:
             self.keyboard.bar_changed()
 
     def touch(self, index):
-        chip, asked = self.chips[index], self.title
-        if asked:
-            self.title, self.chips = "", []
-        chip.action()
-        if asked:
-            self._answered()
-            self.keyboard.bar_changed()
+        chip = self.chips[index]
+        if not self.title:
+            chip.action()
+            return
+        self._answered()
+        self.app.later(30, chip.action)  # drawn first: the keyring may take its time, or ask for its own password
 
     def hidden(self):
         self._show("", [])

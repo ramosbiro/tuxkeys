@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+import time
 
 import gi
 
@@ -137,7 +138,7 @@ class App(Gtk.Application):
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
         super().__init__(application_id=APP_ID, flags=flags if unique else flags | Gio.ApplicationFlags.NON_UNIQUE)
         self.fixed_layout, self.window, self.device, self.mouse, self.touchpad, self.gamepad, self.settings = layout, None, None, None, None, None, None
-        self._from_keyboard = False
+        self._from_keyboard, self._opened = False, 0
         self.joystick, self.playing = None, False  # the gamepad on the screen; it waits while its player types
 
     def do_startup(self):
@@ -200,9 +201,15 @@ class App(Gtk.Application):
             self.show()
         return 0
 
-    def show(self):
+    def show(self, again=2):
+        """A desktop that is too busy to answer leaves the window open without ever drawing it: then it is opened again."""
         self.device.connect()
+        if self.window.get_visible() and not self.window.drawn and time.monotonic() - self._opened > 1.5:
+            self.window.hide()
         if not self.window.get_visible():
+            self.window.drawn, self._opened = False, time.monotonic()
+            if again:
+                self.later(2000, lambda: self.window.get_visible() and not self.window.drawn and self.show(again - 1))
             self.rival.pause()
             self.window.refresh_emoji()
             self.window.place()

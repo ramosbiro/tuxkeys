@@ -95,6 +95,14 @@ class WatcherTest(unittest.TestCase):
         self.type("not a password")
         self.assertIsNone(self.watcher.finish())
 
+    def test_passwords_of_the_system_are_left_alone(self):
+        for place, login, kept in (("ksecretd", "", False), ("polkit-kde-authentication-agent-1", "", False), ("Steam", "ana", True), ("https://shop.example", "", True)):
+            watcher = LoginWatcher()
+            watcher.moved(Field(True, False, place, "user", "user"))
+            watcher.moved(Field(True, True, place, "pass", "pass"), login)
+            watcher.typed("abc")
+            self.assertEqual(bool(watcher.finish()), kept, place)
+
     def test_starting_again(self):
         self.watcher.moved(SECRET)
         self.type("wrong")

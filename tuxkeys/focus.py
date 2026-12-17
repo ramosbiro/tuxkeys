@@ -95,10 +95,10 @@ class FocusWatcher:
     def still(self, field):
         """Before typing a secret: is that field the one with the focus, in the same place? Asked anew, not remembered."""
         try:
-            if not self._source or field != self.field:
+            if not self._source or field[:3] != self.field[:3]:  # browsers may complete the names of a field later on
                 return False
             self._source.clear_cache()
-            return self._source.get_state_set().contains(self._atspi.StateType.FOCUSED) and self._describe(self._source) == field
+            return self._source.get_state_set().contains(self._atspi.StateType.FOCUSED) and self._describe(self._source)[:3] == field[:3]
         except GLib.Error:
             return False
 

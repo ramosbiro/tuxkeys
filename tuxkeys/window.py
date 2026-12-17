@@ -80,7 +80,7 @@ class KeyboardWindow(Gtk.Window):
         self._dead, self.slots, self.offers, self._hidden_emoji, self._slide_from = "", (0, 0, 1, 1), [], 0 if config["emoji_open"] else 1, None
         self.unit, self._pad, self._image, self._awaited = 40, 0, (None, None), None
         self._origin, self._size, self._raw = (0, 0), (1, 1), (0, 0)  # of the keyboard inside the window; where the finger is on the screen
-        self.layered = layer_shell_available()
+        self.layered, self.drawn = layer_shell_available(), False
         self.set_app_paintable(True)
         visual = self.get_screen().get_rgba_visual()
         if visual:
@@ -1389,6 +1389,7 @@ class KeyboardWindow(Gtk.Window):
         cr.fill()
 
     def _draw(self, _widget, cr):
+        self.drawn = True
         config = self.config
         colors = {part: theme.rgb(value) for part, value in theme.colors(config).items()}
         if config["game"]:

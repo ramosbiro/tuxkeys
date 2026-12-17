@@ -104,6 +104,8 @@ class LoginWatcher:
         if not (field and field.secret and field.place and secret and good):
             return None
         login, key = self.login(field.place)
+        if not login and not field.place.startswith("http"):
+            return None  # a window of the system: the password of the administrator, of the keyring, of the Wi-Fi
         return Candidate(field.place, login, key, secret)
 
 
