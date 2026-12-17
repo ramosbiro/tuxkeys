@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.6 (2026-12-16)
+
+- Themes of your own: letters and numbers, symbols and special keys have each their colors, for the key, the letter and the border. What you do not choose follows the letters, so nothing changes in the themes you have.
+
 ## 0.3.5 (2026-12-16)
 
 - The opacity is obeyed at once everywhere: in game mode, with the keyboard docked or floating, and from the tools, where the keys come back to show the change.

@@ -1389,6 +1389,13 @@ class KeyboardWindow(Gtk.Window):
         elif self._banner_text:
             self._banner(cr, width, height, colors, self._banner_text)
 
+    @staticmethod
+    def _group(key, marks):
+        """0: letters and numbers of this layout, 1: the other characters, 2: the keys that do something."""
+        if key.kind != "char":
+            return 2
+        return 0 if any(mark.text[:1].isalnum() for mark in (marks.get(KEYS[key.name]) or ())[:2]) else 1
+
     def _draw_key(self, cr, hit, colors, marks, wanted, modifiers, scale):
         config = self.config
         x, y, w, h, key = hit
@@ -1397,7 +1404,8 @@ class KeyboardWindow(Gtk.Window):
         pressed = self.board.is_pressed(key.name) or key.name in self.actions.values()
         on = self.board.canonical(key.name) in wanted or key.name == "CAPSLOCK" and modifiers[2] or key.name == f"@tab:{self.tab}" or \
             key.name == "@edit:select" and self.selecting or key.name == "@smile" and config["emoji_open"] or key.name == "@tool:game" and config["game"] or key.name in ("@tool:on_top", "@on_top") and config["on_top"] or key.name in ("@tool:fit", "@fit") and config["fit"] or key.name in ("@tool:voice", "@voice") and self.listener.active or key.name in ("@tool:touchpad", "@touchpad") and config["touchpad"] != "off" or key.name == {"full": "@tool:full", "top": "@tool:full", "float": "@tool:float", "split": "@tool:split"}.get(config["place"], "@tool:one_hand")
-        fill, alpha = colors["key" if key.kind == "char" else "special"], config["key_opacity"] / 100 * self._seen
+        fill, ink, line = (colors[part] for part in theme.GROUPS[self._group(key, marks)])
+        alpha = config["key_opacity"] / 100 * self._seen
         radius, edge = self.unit * config["corners"] / 100, config["border"]
         if key.kind not in ("tab", "title", "account") or on or pressed:
             if config["raised"]:
@@ -1422,7 +1430,7 @@ class KeyboardWindow(Gtk.Window):
                 cr.fill_preserve()
                 on = True
             if on or edge:
-                cr.set_source_rgba(*colors["accent" if on else "line"], self._edge)
+                cr.set_source_rgba(*(colors["accent"] if on else line), self._edge)
                 cr.set_line_width(max(2, edge) if on else edge)
                 cr.stroke()
             cr.new_path()
@@ -1431,25 +1439,25 @@ class KeyboardWindow(Gtk.Window):
         elif key.kind == "title":
             self._text(cr, key.legend, x + w / 2, y + h / 2, self.unit * .34, colors["text"], w * .9)
         elif key.kind == "account":
-            self._text(cr, key.legend[0], x + w / 2, y + h * .34, self.unit * .30, colors["text"], w * .9)
+            self._text(cr, key.legend[0], x + w / 2, y + h * .34, self.unit * .30, ink, w * .9)
             self._text(cr, key.legend[1], x + w / 2, y + h * .72, self.unit * .22, colors["soft"], w * .9)
         elif key.kind == "tile":
-            self._icon(cr, key.legend[0], x + w / 2, y + h * .36, self.unit * .38, colors["accent" if on else "text"])
-            self._text(cr, key.legend[1], x + w / 2, y + h * .76, self.unit * .27, colors["text"], w * .9)
+            self._icon(cr, key.legend[0], x + w / 2, y + h * .36, self.unit * .38, colors["accent"] if on else ink)
+            self._text(cr, key.legend[1], x + w / 2, y + h * .76, self.unit * .27, ink, w * .9)
         elif key.name == "@ghost":
-            self._text(cr, f'{config[self.ghost_key]}%', x + w / 2, y + h / 2, self.unit * .28, colors["text"], w * .9)
+            self._text(cr, f'{config[self.ghost_key]}%', x + w / 2, y + h / 2, self.unit * .28, ink, w * .9)
         elif key.kind == "action":
-            self._icon(cr, key.legend, x + w / 2, y + h / 2, min(self.unit * .30, h * .44), colors["text"])
+            self._icon(cr, key.legend, x + w / 2, y + h / 2, min(self.unit * .30, h * .44), ink)
         elif key.kind == "char":
             center, top, bottom, dead = self._legend(key, marks, *modifiers)
             top, bottom = top if config["show_shift"] else "", bottom if config["show_altgr"] else ""
             size, corner = self.unit * (.36 if len(center) < 3 else .22), self.unit * .20
             offset = 0 if not (top or bottom) or len(center) > 2 else -w * .08
-            self._text(cr, center, x + w / 2 + offset, y + h / 2, size, colors["accent" if dead else "text"], w * .94)
+            self._text(cr, center, x + w / 2 + offset, y + h / 2, size, colors["accent"] if dead and "sym_text" not in config["colors"] else ink, w * .94)
             self._text(cr, top, x + w - corner * .95, y + corner * .95, corner, colors["soft"], w * .4)
             self._text(cr, bottom, x + w - corner * .95, y + h - corner * .95, corner, colors["soft"], w * .4)
         else:
-            self._text(cr, key.legend, x + w / 2, y + h / 2, self.unit * (.36 if key.legend in SYMBOLS else .25), colors["text"], w * .92)
+            self._text(cr, key.legend, x + w / 2, y + h / 2, self.unit * (.36 if key.legend in SYMBOLS else .25), ink, w * .92)
         return pressed
 
     def _pad_part(self, cr, box, colors, pressed, fill="special"):
@@ -1464,7 +1472,7 @@ class KeyboardWindow(Gtk.Window):
             cr.set_source_rgba(*colors["accent"], .34)
             cr.fill_preserve()
         if pressed or config["border"]:
-            cr.set_source_rgba(*colors["accent" if pressed else "line"], 1 if pressed else self._edge)
+            cr.set_source_rgba(*colors["accent" if pressed else "special_line"], 1 if pressed else self._edge)
             cr.set_line_width(max(2, config["border"]) if pressed else config["border"])
             cr.stroke()
         cr.new_path()
@@ -1481,9 +1489,9 @@ class KeyboardWindow(Gtk.Window):
             x, y, w, h = self._pad_part(cr, box, colors, pad.pressed(index))
             action, macro = pad.actions[index]
             if action == "keys":
-                self._text(cr, " ".join(self.macro_name(step) for step in macro), x + w / 2, y + h / 2, self.unit * .25, colors["text"], w * .88)
+                self._text(cr, " ".join(self.macro_name(step) for step in macro), x + w / 2, y + h / 2, self.unit * .25, colors["special_text"], w * .88)
             else:
-                self._icon(cr, "pad_" + action if action else "plus", x + w / 2, y + h / 2, size, colors["text" if action else "soft"])
+                self._icon(cr, "pad_" + action if action else "plus", x + w / 2, y + h / 2, size, colors["special_text" if action else "soft"])
         if not seen(pad.surface):
             return
         x, y, w, h = self._pad_part(cr, pad.surface, colors, False, "key")

@@ -332,7 +332,7 @@ class SettingsWindow(Gtk.Window):
             themes.pack_start(label(_("theme_note"), "soft", wrap=True), False, False, 0)
         page.pack_start(themes, False, False, 0)
 
-        self._dots, self._part, self._file, self._editor_card = {}, None, None, None
+        self._dots, self._samples, self._part, self._file, self._editor_card = {}, [], None, None, None
         if config["my_theme"]:
             self._tools(page)
         return page
@@ -348,23 +348,21 @@ class SettingsWindow(Gtk.Window):
         page.pack_start(card(label(_("background"), "heading"), fills, line(_("opacity"), self._slider("opacity", 0, 100, self._look))), False, False, 0)
 
         dots = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8, homogeneous=True)
-        for part, text in (("background", "background"), ("background2", "gradient"), ("key", "keys"), ("special", "special"), ("text", "letters"), ("soft", "symbols"), ("accent", "accent"), ("line", "border"), ("game", "game")):
-            dot = Gtk.DrawingArea(width_request=44, height_request=34, halign=Gtk.Align.CENTER)
-            dot.connect("draw", self._draw_dot, part)
-            column, button = box(4), Gtk.Button()
-            caption = label(_(text))
-            caption.set_xalign(.5)
-            caption.set_ellipsize(Pango.EllipsizeMode.END)
-            column.pack_start(dot, False, False, 0)
-            column.pack_start(caption, False, False, 0)
-            button.add(column)
-            button.connect("clicked", lambda _b, p=part: self._edit(p))
-            dots.add(button)
-            self._dots[part] = dot
+        for part, text in (("background", "background"), ("background2", "gradient"), ("accent", "accent"), ("soft", "symbols"), ("game", "game")):
+            dots.add(self._color_button(part, text))
+        table = Gtk.Grid(column_spacing=6, row_spacing=6)
+        for row, (group, legends) in enumerate(zip(theme.GROUPS, (("A", "1"), (";", "="), ("Ctrl", "⇧")))):
+            sample = Gtk.DrawingArea(width_request=112, height_request=44, valign=Gtk.Align.CENTER)
+            sample.connect("draw", self._draw_sample, group, legends)
+            sample.set_tooltip_text(_("special") if row == 2 else " ".join(legends))
+            self._samples.append(sample)
+            table.attach(sample, 0, row, 1, 1)
+            for column, (part, text) in enumerate(zip(group, ("keys", "letters", "border"))):
+                table.attach(self._color_button(part, text), column + 1, row, 1, 1)
         self._editor = ColorEditor(self._recolor)
         self._editor_card = box()
         self._editor_card.pack_start(self._editor, False, False, 6)
-        page.pack_start(card(label(_("colors"), "heading"), dots, self._editor_card), False, False, 0)
+        page.pack_start(card(label(_("colors"), "heading"), dots, table, self._editor_card), False, False, 0)
 
         page.pack_start(card(label(_("keys"), "heading"),
                              line(_("corners"), self._slider("corners", 0, 50, self._look)),
@@ -381,6 +379,34 @@ class SettingsWindow(Gtk.Window):
         fonts.connect("changed", lambda c: self._look(font=c.get_active_id()))
         page.pack_start(card(label(_("letters"), "heading"), line(_("font"), fonts), line(_("size"), self._slider("letter_size", 60, 150, self._look)),
                              self._switch(_("bold"), config["bold"], lambda v: self._look(bold=v))), False, False, 0)
+
+    def _color_button(self, part, text):
+        dot = Gtk.DrawingArea(width_request=44, height_request=34, halign=Gtk.Align.CENTER)
+        dot.connect("draw", self._draw_dot, part)
+        column, button = box(4), Gtk.Button(hexpand=True)
+        caption = label(_(text))
+        caption.set_xalign(.5)
+        caption.set_ellipsize(Pango.EllipsizeMode.END)
+        column.pack_start(dot, False, False, 0)
+        column.pack_start(caption, False, False, 0)
+        button.add(column)
+        button.connect("clicked", lambda _b: self._edit(part))
+        self._dots[part] = dot
+        return button
+
+    def _draw_sample(self, _area, cr, group, legends):
+        """Two keys of the group, as they are now."""
+        paint, width = theme.colors(self.config), 52
+        fill, ink, line = (theme.rgb(paint[part]) for part in group)
+        for index, legend in enumerate(legends):
+            x = 2 + index * (width + 4)
+            theme.rounded(cr, x, 2, width, 40, 40 * self.config["corners"] / 100)
+            cr.set_source_rgb(*fill)
+            cr.fill_preserve()
+            cr.set_source_rgb(*line)
+            cr.set_line_width(self.config["border"])
+            cr.stroke() if self.config["border"] else cr.new_path()
+            self.keyboard._text(cr, legend, x + width / 2, 22, 17, ink, width * .9)
 
     def _colors_of(self, mine, name):
         """Of a theme in the gallery; the one in use shows what is being changed."""
@@ -465,9 +491,20 @@ class SettingsWindow(Gtk.Window):
         for dot in self._dots.values():
             dot.queue_draw()
 
+        def show():
+            """On a small screen the editor would open out of sight."""
+            scrolled = self._stack.get_child_by_name("appearance")
+            at, where = scrolled.get_vadjustment(), self._editor_card.translate_coordinates(scrolled.get_child().get_child(), 0, 0)
+            if where and self._editor_card.get_visible():
+                low = where[1] + self._editor_card.get_allocated_height() + 14
+                if low > at.get_value() + at.get_page_size():
+                    at.set_value(min(where[1] - 8, low - at.get_page_size()))
+        self.app.later(80, show)
+
     def _recolor(self, color):
         self._look(colors={**self.config["colors"], self._part: color})
-        self._dots[self._part].queue_draw()
+        for area in (*self._dots.values(), *self._samples):  # some follow others
+            area.queue_draw()
 
     def _draw_dot(self, area, cr, part):
         width, height = area.get_allocated_width(), area.get_allocated_height()

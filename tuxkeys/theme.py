@@ -1,6 +1,10 @@
-"""Colors. A theme is eight hex values; the user may replace any of them, and give games a color of their own."""
+"""Colors. A theme is eight hex values; the user may replace any of them, give games a color of their own, and tell the
+letters and numbers from the symbols and from the special keys."""
 
-PARTS = ("background", "background2", "key", "special", "text", "soft", "accent", "line", "game")
+PARTS = ("background", "background2", "key", "special", "text", "soft", "accent", "line", "game", "sym_key", "sym_text", "sym_line", "special_text", "special_line")
+# the key, its letter and its border, for: letters and numbers, symbols, special keys
+GROUPS = (("key", "text", "line"), ("sym_key", "sym_text", "sym_line"), ("special", "special_text", "special_line"))
+LIKE = {"sym_key": "key", "sym_text": "text", "sym_line": "line", "special_text": "text", "special_line": "line"}  # until somebody chooses
 
 
 def _theme(*colors):
@@ -32,6 +36,8 @@ def colors(config):
     chosen = dict(THEMES.get(config["theme"], THEMES["black"]))
     chosen.update({part: value for part, value in config["colors"].items() if part in PARTS})
     chosen.setdefault("game", chosen["accent"])
+    for part, other in LIKE.items():
+        chosen.setdefault(part, chosen[other])
     return chosen
 
 

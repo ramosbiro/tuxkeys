@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 
+from tuxkeys import theme
 from tuxkeys.config import Config
 
 
@@ -32,6 +33,13 @@ class ThemesTest(unittest.TestCase):
         again = Config(self.path)
         again.use_theme("Day")
         self.assertEqual((again["theme"], again["corners"], again["border"]), ("light", 40, 1))
+
+    def test_groups_follow_the_letters_until_somebody_chooses(self):
+        before = theme.colors(self.config)
+        self.assertEqual((before["sym_key"], before["special_text"], before["special_line"]), (before["key"], before["text"], before["line"]))
+        self.change(colors={"text": "#112233", "special_text": "#ff8800"})
+        after = theme.colors(self.config)
+        self.assertEqual((after["text"], after["sym_text"], after["special_text"], after["special"]), ("#112233", "#112233", "#ff8800", before["special"]))
 
     def test_names(self):
         self.config.add_theme("One")
