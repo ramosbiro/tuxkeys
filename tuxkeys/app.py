@@ -217,6 +217,8 @@ class App(Gtk.Application):
             self.window.refresh_layout()
             self._count()
             self.window.fit()
+            if not self.playing:
+                self.later(1200, lambda: self.window.get_visible() and self.logins.tell())
 
     # ---- the gamepad -------------------------------------------------------
 

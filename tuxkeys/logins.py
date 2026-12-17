@@ -62,6 +62,10 @@ class LoginWatcher:
         if self._field and self._field.secret:
             self._secret, self._next = text if self._next else self._secret + text, False
 
+    def filled(self, text):
+        """Typed by us from the keyring. Somebody may still correct it."""
+        self._secret, self._good, self._next = text, True, False
+
     def erased(self):
         if self._field and self._field.secret:
             self._secret, self._next = "" if self._next else self._secret[:-1], False
@@ -104,6 +108,8 @@ class LoginWatcher:
         if not (field and field.secret and field.place and secret and good):
             return None
         login, key = self.login(field.place)
+        if field.place.lower() == "tuxkeys":
+            return None  # our own settings, where the accounts are edited
         if not login and not field.place.startswith("http"):
             return None  # a window of the system: the password of the administrator, of the keyring, of the Wi-Fi
         return Candidate(field.place, login, key, secret)

@@ -18,7 +18,7 @@ A maioria dos teclados na tela imita o celular: letras e pouco mais. O TuxKeys �
 - **Touchpad ao lado das teclas**, do lado que você quiser: clique por metade, arrastar, rolar, pinça, gestos de três e quatro dedos, rodinha entre os dois cliques e oito botões que seguram uma tecla ou tocam uma macro.
 - **Jogos em tela cheia.** O teclado fica por cima, com a transparência que você quiser (o teclado todo, só as teclas ou só o fundo, até zero), ou o jogo sobe e o teclado ocupa a parte de baixo.
 - **Ditado por voz, sem internet**, em 31 idiomas. Baixe a voz uma vez; daí em diante, o que você fala nunca sai do computador.
-- **Contas.** Logins e senhas digitados com um toque, guardados no cofre do seu sistema, nunca copiados, mostrados ou postos no backup.
+- **Logins preenchidos**, como no celular. Entre uma vez e ele pergunta se deve guardar; na próxima, toque no campo e o login está na barrinha. Veja [abaixo](#logins).
 - **Do seu jeito.** Doze temas prontos e quantos seus você quiser, com todas as cores, degradê ou foto, formatos e fontes. Letras e números, símbolos e teclas especiais têm cores próprias, na tecla, na letra e na borda. Um arquivo de backup traz tudo de volta.
 - **O formato certo.** ANSI, ISO, ABNT2 brasileiro, JIS japonês e KS coreano, com interface em 81 idiomas.
 
@@ -36,6 +36,17 @@ Baixe o pacote na [versão mais recente](https://github.com/ramosbiro/tuxkeys/re
 | Sem mexer no sistema | `make install-user` na pasta do código |
 
 Abra o **TuxKeys** pelo menu. O mesmo ícone esconde. É um programa só, com dois ícones: o **TuxKeys Joystick** é um atalho que abre direto o [joystick](#o-joystick). Para um atalho ou botão do aparelho, use `tuxkeys toggle`.
+
+## Logins
+
+![Duas contas de uma loja na barrinha, a um toque](docs/shots/logins.webp)
+
+Digite o login e a senha, seja e-mail, CPF ou o que o site pedir, e o TuxKeys pergunta se deve guardar. Na próxima vez que você tocar no campo, as contas daquele site estão na barrinha: um toque preenche o login e a senha. Podem ser várias no mesmo site. Se a senha digitada for diferente da guardada, ele pergunta se deve atualizar.
+
+- **Configurações, Contas** mostra tudo por site: buscar, ver, mudar, remover ou adicionar à mão. O "Nunca neste site" também se desfaz ali.
+- Tudo fica no cofre de senhas do seu sistema (KWallet, GNOME Keyring, KeePassXC), nunca em arquivos nossos, na área de transferência ou no backup.
+- O login só é oferecido no endereço exato em que foi guardado, e o campo é conferido de novo logo antes de digitar. Uma página com nome parecido não recebe nada.
+- O **Firefox** funciona como está. **Chrome, Edge, Brave** e parecidos só informam o campo tocado quando abertos com uma opção de acessibilidade: uma chave na mesma tela põe a opção para você, e tira.
 
 ## O joystick
 

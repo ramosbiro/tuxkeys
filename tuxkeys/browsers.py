@@ -42,8 +42,12 @@ def _write(path, text):
 
 
 def _places(home, system):
-    """(files of options of the Flatpaks in use, [(launcher of the system, where ours goes)])."""
-    flags = [os.path.join(home, ".var/app", app, "config", name + "-flags.conf") for app, name in FLATPAKS.items() if os.path.isdir(os.path.join(home, ".var/app", app))]
+    """(files of options of the Flatpaks installed, [(launcher of the system, where ours goes)])."""
+    flags = []
+    for app, name in FLATPAKS.items():  # some systems make the folders in .var for browsers that are not there
+        path = os.path.join(home, ".var/app", app, "config", name + "-flags.conf")
+        if OPTION in (_read(path) or "") or any(os.path.exists(os.path.join(root, "app", app)) for root in (os.path.join(home, ".local/share/flatpak"), "/var/lib/flatpak")):
+            flags.append(path)
     mine, launchers = os.path.join(home, ".local/share/applications"), []
     for name in LAUNCHERS:
         path = next((os.path.join(folder, "applications", name + ".desktop") for folder in system if "flatpak" not in folder and os.path.exists(os.path.join(folder, "applications", name + ".desktop"))), None)
@@ -52,10 +56,15 @@ def _places(home, system):
     return flags, launchers
 
 
+def found(home=None, system=None):
+    """Like _places, for this computer."""
+    home = home or os.path.expanduser("~")
+    return _places(home, system or [folder for folder in GLib.get_system_data_dirs() if not folder.startswith(home)])
+
+
 def set_option(active, home=None, system=None):
     """Returns how many browsers were found."""
-    home = home or os.path.expanduser("~")
-    flags, launchers = _places(home, system or [folder for folder in GLib.get_system_data_dirs() if not folder.startswith(home)])
+    flags, launchers = found(home, system)
     for path in flags:
         lines = (_read(path) or "").splitlines()
         if active != (OPTION in lines):

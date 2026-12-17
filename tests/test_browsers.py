@@ -22,7 +22,10 @@ class BrowsersTest(unittest.TestCase):
                 with open(f"{system}/applications/{name}.desktop", "w", encoding="utf-8") as file:
                     file.write(text)
             os.makedirs(home + "/.var/app/com.google.Chrome/config")
+            os.makedirs(home + "/.local/share/flatpak/app/com.google.Chrome")
             os.makedirs(home + "/.var/app/com.microsoft.Edge/config")
+            os.makedirs(home + "/.local/share/flatpak/app/com.microsoft.Edge")
+            os.makedirs(home + "/.var/app/org.chromium.Chromium")  # a folder, but no browser
             os.makedirs(home + "/.local/share/applications")
             edge, hand = home + "/.var/app/com.microsoft.Edge/config/edge-flags.conf", home + "/.local/share/applications/brave-browser.desktop"
             for path, text in ((edge, "--my-own\n"), (hand, "mine")):

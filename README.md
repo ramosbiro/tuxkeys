@@ -18,7 +18,7 @@ Most on-screen keyboards copy a phone: letters, and little else. TuxKeys is a PC
 - **A touchpad beside the keys**, on either side: click by halves, drag, scroll, pinch, gestures of three and four fingers, a wheel between the two clicks, and eight buttons that can hold a key or play a macro.
 - **Games in full screen.** The keyboard stays above them, as transparent as you like, or the game moves up and the keyboard takes the room below.
 - **Voice typing, offline**, in 31 languages. Download a voice once; from then on, what you say never leaves the computer.
-- **Accounts.** Logins and passwords typed with one touch, kept in the keyring of your system, never copied, shown or put in the backup.
+- **Logins filled in**, like on a phone. Sign in once and it asks whether to save the login; next time, touch the field and it waits in the bar. See [below](#logins).
 - **Yours.** Twelve themes, and as many of your own as you want, with every color, gradients or a photo, shapes and fonts. Letters and numbers, symbols and special keys have each their colors, for the key, the letter and the border. One backup file brings everything back.
 - **The right shape.** ANSI, ISO, Brazilian ABNT2, Japanese JIS and Korean KS, with an interface in 81 languages.
 
@@ -48,6 +48,17 @@ Open **TuxKeys** from the menu. The same icon hides it. It is one program with t
 | Show or hide the touchpad | Touch its button in the bar |
 | Dock a floating keyboard | Drag it against the bottom, the top, a side (split) or a low corner (one hand) |
 | Pin or remove a copy, pick a skin tone, save a favorite | Hold it |
+
+## Logins
+
+![Two accounts of a shop in the bar, one touch away](docs/shots/logins.webp)
+
+Type a login and a password, e-mail, number or whatever the site wants, and TuxKeys asks whether to save them. The next time you touch that field, the accounts of the site are in the bar: one touch fills in the login and the password. There can be several for the same site. When the password you type is not the one it knows, it asks whether to update it.
+
+- **Settings, Accounts** lists everything by site: search, see, change, remove or add by hand. "Never here" can be undone there too.
+- Everything stays in the keyring of your system (KWallet, GNOME Keyring, KeePassXC), never in files of ours, in the clipboard or in the backup.
+- A login is offered only at the exact address where it was saved, and the field is checked again right before typing. A page with a similar name gets nothing.
+- **Firefox** works as it is. **Chrome, Edge, Brave** and the like only tell which field was touched when opened with an accessibility option: one switch in the same page adds it for you, and takes it away.
 
 ## The gamepad
 

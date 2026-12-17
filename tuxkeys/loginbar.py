@@ -4,6 +4,7 @@ import time
 import unicodedata
 from collections import namedtuple
 
+from . import browsers
 from .accounts import NoKeyring
 from .focus import ELSEWHERE
 from .i18n import _
@@ -41,6 +42,13 @@ class LoginBar:
             except NoKeyring:
                 return []
         return self._known
+
+    def tell(self):
+        """Once, to who has a browser that needs the option of the settings: they would never find out otherwise."""
+        config = self.app.config
+        if self.active and not (config["logins_told"] or config["logins_browsers"] or self.chips) and any(browsers.found()):
+            config.change(logins_told=True)
+            self._question(_("logins_on"), [Chip(_("settings"), "check", lambda: self.app.open_settings("accounts")), Chip(_("login_not_now"), "", lambda: None)])
 
     # ---- the focus and the keys ------------------------------------------
 
@@ -178,6 +186,8 @@ class LoginBar:
             return
         self._show("", [])
         self.watcher.know(account.place, account.login)
+        if secret:
+            self.watcher.filled(text)
         if not secret:
             self._follow = account
             self.app.later(len(text) * 8 + 200, lambda: self.focus.still(field) and self.focus.to_password())

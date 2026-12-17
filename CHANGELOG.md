@@ -2,6 +2,17 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.4.0 (2026-12-16)
+
+Logins filled in, like on a phone:
+
+- Sign in to a site and the bar asks whether to save the login. Next time, touch the field and the accounts of that site are in the bar: one touch fills in login and password. Several accounts for a site, sites with the login on one page and the password on the next, and a question when the password has changed.
+- The accounts page of the settings is now a manager: by site, with search, to see, change, remove or add.
+- A login is offered only at the exact address where it was saved, and everything stays in the keyring of the system.
+- It works in Firefox as it is. For Chrome, Edge, Brave and the like there is a switch in the same page.
+- Suggestions of words rest while a password is typed.
+- A desktop too busy to answer could leave the keyboard open but out of sight. It now opens again by itself.
+
 ## 0.3.7 (2026-12-16)
 
 - The settings tell that the gamepad icon in the menu opens this same program.

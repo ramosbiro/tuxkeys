@@ -119,26 +119,33 @@ class FocusWatcher:
         except GLib.Error:
             return ""
 
+    def _around(self):
+        """What contains the field, from the closest on, up to its page: beyond it are the address bar and the other tabs."""
+        here = self._source
+        for _step in range(6):
+            here = here.get_parent() if here else None
+            if not here:
+                return
+            yield here
+            if here.get_role() in (self._atspi.Role.DOCUMENT_WEB, self._atspi.Role.DOCUMENT_FRAME, self._atspi.Role.FRAME):
+                return
+
     def text_before(self):
-        """The field above the password, when the page or the browser had already filled it."""
+        """The field right before the password, when the page or the browser had already filled it."""
         try:
-            here, found = self._source, ""
-            for _step in range(6):
-                here = here.get_parent() if here else None
-                if not here or found:
-                    break
-                found = self._last_text(here, 0)[0]
-            return found
+            for around in self._around():
+                found = self._last_text(around, 0)[0]
+                if found is not None:
+                    return found
         except GLib.Error:
-            return ""
+            pass
+        return ""
 
     def to_password(self):
         """Moves the focus to the password field of the same form."""
         try:
-            here = self._source
-            for _step in range(6):
-                here = here.get_parent() if here else None
-                found = self._password_in(here, 0) if here else None
+            for around in self._around():
+                found = self._password_in(around, 0)
                 if found:
                     return self._atspi.Component.grab_focus(found)
         except GLib.Error:
@@ -158,8 +165,8 @@ class FocusWatcher:
         return None
 
     def _last_text(self, parent, depth):
-        """(the last text written before the focused field, was that field reached)."""
-        found = ""
+        """(the text of the last field before the focused one, None without any; was the focused one reached)."""
+        found = None
         for index in range(min(parent.get_child_count(), 40)):
             child = parent.get_child_at_index(index)
             if child is None:
@@ -167,10 +174,10 @@ class FocusWatcher:
             if child == self._source:
                 return found, True
             if child.get_role() == self._atspi.Role.ENTRY:
-                found = (self._atspi.Text.get_text(child, 0, -1) or "").replace("￼", "").strip() or found
+                found = (self._atspi.Text.get_text(child, 0, -1) or "").replace("￼", "").strip()
             elif depth < 4:
                 text, reached = self._last_text(child, depth + 1)
-                found = text or found
+                found = found if text is None else text
                 if reached:
                     return found, True
         return found, False
