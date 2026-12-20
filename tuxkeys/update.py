@@ -19,6 +19,7 @@ from . import __version__
 from .fetch import Damaged, fetch
 
 RELEASES = "https://github.com/ramosbiro/tuxkeys/releases"
+LISTING = "https://api.github.com/repos/ramosbiro/tuxkeys/releases?per_page=20"  # test builds are not "latest": they are found here
 OSTREE = "/run/ostree-booted"
 EVERY, LARGEST = 4 * 3600, 40 << 20
 QUIET = 4                         # checks in a row, five seconds apart, with nothing of ours on the screen
@@ -26,6 +27,14 @@ PART = "downloaded "
 HERE = os.path.dirname(os.path.realpath(__file__))
 HELPER = os.path.join(os.path.dirname(HERE), "install-update")
 _NAMES = {"deb": r"tuxkeys_([0-9.]+)_all\.deb", "rpm": r"tuxkeys-([0-9.]+)-1\.noarch\.rpm", "home": r"tuxkeys-([0-9.]+)\.tar\.gz"}
+
+
+def newest_tag(listing):
+    """The highest version among the releases of the listing that can be installed (they have SHA256SUMS), test builds too."""
+    import json
+    versions = [one["tag_name"].lstrip("v") for one in json.loads(listing) if not one.get("draft") and any(a.get("name") == "SHA256SUMS" for a in one.get("assets", []))]
+    versions = [v for v in versions if v.replace(".", "").isdigit()]
+    return max(versions, key=numbers) if versions else None
 
 
 def numbers(version):
@@ -149,7 +158,11 @@ class Updater:
             kind = kind_of()
             if not kind or kind != "home" and not os.path.exists(HELPER):
                 return "other", None, None
-            found = newest(fetch(RELEASES + "/latest/download/SHA256SUMS", 1 << 16, "sha256", None).decode(), kind)
+            where = RELEASES + "/latest/download/SHA256SUMS"
+            if self.config.get("test_builds"):  # the person asked for test builds: the newest release of all, stable or not
+                tag = newest_tag(fetch(LISTING, 1 << 21, "sha256", None).decode())
+                where = f"{RELEASES}/download/v{tag}/SHA256SUMS" if tag else where
+            found = newest(fetch(where, 1 << 16, "sha256", None).decode(), kind)
             if not found:
                 return "failed", None, None
             if numbers(found[0]) <= numbers(__version__):

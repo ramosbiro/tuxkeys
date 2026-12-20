@@ -848,7 +848,7 @@ class SettingsWindow(Gtk.Window):
         updater.watch = show
         self.connect("destroy", lambda _w: setattr(updater, "watch", None))
         show()
-        return card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), row, bar, label(_("update_note"), "soft", wrap=True))
+        return card(self._switch(_("update_on"), self.config["updates"], lambda v: self.config.change(updates=v)), self._switch(_("test_builds"), self.config.get("test_builds", False), lambda v: self.config.change(test_builds=v)), row, bar, label(_("update_note"), "soft", wrap=True))
 
     # ---- voice -----------------------------------------------------------
 

@@ -27,7 +27,7 @@ DEFAULTS = {
     # behavior
     "dictionaries": None, "my_words": [], "suggestions": True, "voice_key": True,  # None: the languages in use
     "auto_show": None,  # None: only when the computer has a touch screen
-    "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "updates": True, "update_checked": 0, "version": "", "logins": True, "logins_never": [], "logins_browsers": False, "logins_told": False, "starts": 0, "donation_seen": False,
+    "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "updates": True, "test_builds": False, "update_checked": 0, "version": "", "logins": True, "logins_never": [], "logins_browsers": False, "logins_told": False, "starts": 0, "donation_seen": False,
     "plasma_keyboard": None,  # what Plasma's own keyboard was set to before it was paused
 }
 LIMITS = {"opacity": (0, 100), "key_opacity": (0, 100), "corners": (0, 50), "spacing": (0, 10), "border": (0, 4), "letter_size": (60, 150), "height": (20, 65), "float_height": (16, 65), "float_shape": (80, 400), "ghost": (0, 100), "ghost_plain": (0, 100), "pad_speed": (3, 40), "pad_fine": (10, 80), "pad_scroll": (3, 40), "pad_double": (150, 600),

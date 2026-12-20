@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.5.1 (2026-12-19)
+
+- **Get test builds**, in Settings, About and updates, off by default. When on, the search also finds test builds and installs them like any other version, with the same SHA-256 check.
+
 ## 0.5.0 (2026-12-19)
 
 In the game mode of Steam (gamescope), the keyboard button opens TuxKeys above the game, in place of the keyboard of Steam:
