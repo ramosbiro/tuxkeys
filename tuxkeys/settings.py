@@ -557,6 +557,10 @@ class SettingsWindow(Gtk.Window):
 
     def _keys(self):
         page, config = box(16), self.config
+        # first: which keyboard the game mode of Steam opens (gamemode.py); it takes effect at once
+        page.pack_start(card(label(_("game_keyboard"), "heading"),
+                             self._choice([("tuxkeys", "TuxKeys"), ("steam", _("steam_keyboard"))], config.get("game_keyboard", "tuxkeys"), lambda v: config.change(game_keyboard=v)),
+                             label(_("game_keyboard_note"), "soft", wrap=True)), False, False, 0)
         placing = [label(_("size"), "heading"), self._choice([("full", _("full")), ("top", _("top")), ("float", _("float")), ("split", _("split")), ("left", _("left")), ("right", _("right"))], config["place"], lambda v: self._place(place=v)),
                    line(_("size"), self._slider("height", 20, 65, self._place)), line(f'{_("size")}: {_("float")}', self._slider("float_height", 16, 65, self._place))]
         if self.keyboard.layered:

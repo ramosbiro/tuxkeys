@@ -37,4 +37,4 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           awk -v v="## $version " 'index($0, v) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "TuxKeys $version" --notes-file notes.md
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" dist/* --title "TuxKeys $version" --notes-file notes.md  # a pre-release made by hand stays as it is

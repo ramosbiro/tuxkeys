@@ -79,6 +79,7 @@ class KeyboardWindow(Gtk.Window):
         self.accounts, self.kept, self.logins = Accounts(), [], None  # logins: the bar, given by the application
         self._dead, self.slots, self.offers, self._hidden_emoji, self._slide_from = "", (0, 0, 1, 1), [], 0 if config["emoji_open"] else 1, None
         self.unit, self._pad, self._image, self._awaited = 40, 0, (None, None), None
+        self.over = None  # drawn above the keys, in window coordinates
         self._origin, self._size, self._raw = (0, 0), (1, 1), (0, 0)  # of the keyboard inside the window; where the finger is on the screen
         self.layered, self.drawn = layer_shell_available(), False
         self.set_app_paintable(True)
@@ -258,6 +259,14 @@ class KeyboardWindow(Gtk.Window):
             self.set_size_request(width, height)
             self.resize(width, height)
             self.move(screen.x + self.position[0], screen.y + screen.height - height - self.position[1])
+        if getattr(self.app, "covers_screen", False):
+            # game mode: gamescope puts a small overlay window in the wrong place, so it covers the screen, see-through,
+            # with the keyboard drawn at the bottom
+            self._origin = (self.position[0], screen.height - height - self.position[1])
+            self.area.set_size_request(1, 1)
+            self.set_size_request(screen.width, screen.height)
+            self.resize(screen.width, screen.height)
+            self.move(screen.x, screen.y)
         self._measure()
         self.area.queue_draw()
         if settings and not self.sizer:
@@ -1388,7 +1397,14 @@ class KeyboardWindow(Gtk.Window):
             cr.set_source_rgba(*colors["background"], alpha)
         cr.fill()
 
-    def _draw(self, _widget, cr):
+    def _draw(self, widget, cr):
+        cr.save()
+        self._draw_keyboard(widget, cr)
+        cr.restore()
+        if self.over:  # the mark of the gamepad in game mode (gamemode.py)
+            self.over(cr)
+
+    def _draw_keyboard(self, _widget, cr):
         self.drawn = True
         config = self.config
         colors = {part: theme.rgb(value) for part, value in theme.colors(config).items()}

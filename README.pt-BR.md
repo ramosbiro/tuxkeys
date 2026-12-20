@@ -62,6 +62,17 @@ Abra o **TuxKeys Joystick** pelo menu, ou pelas ferramentas do teclado, antes do
 
 Bom saber: num portátil que já tem controles, os jogos podem tratar este como jogador 2. O modo jogo da Steam (gamescope) mostra outros programas por cima, mas até a versão 3.17.1 não entrega os toques a eles; ali o joystick precisa de uma versão mais nova, e no modo desktop não há esse limite. As letras de PlayStation e Nintendo são só desenho: o jogo continua vendo um controle de Xbox.
 
+## No modo game do Steam
+
+No Bazzite, no SteamOS e parecidos, o botão de teclado do Steam pode abrir o TuxKeys por cima do jogo. Escolha em **Configurações → Teclas → Teclado no modo game**. Ele é usado com o controle, como o teclado do Steam:
+
+- o direcional ou o analógico anda;
+- **A** digita (segure para acentos) e **B** fecha;
+- **X** apaga, **Y** é espaço e **L2** é maiúscula;
+- **R2** é enter e **L1**/**R1** movem o cursor.
+
+Precisa do Steam com a depuração remota ligada, como o Decky Loader deixa, e do InputPlumber. O TuxKeys não liga nenhum dos dois. Sem eles, o Steam continua com o teclado dele.
+
 ## Toco na tecla e nada acontece
 
 Rode `tuxkeys doctor`. Se aparecer *no access to /dev/uinput*, saia da sessão e entre de novo depois de instalar. O TuxKeys digita criando um teclado virtual, e o pacote só libera isso para quem está usando aquele computador. Para sugerir palavras, acompanha só o que é digitado nas próprias teclas, na memória.

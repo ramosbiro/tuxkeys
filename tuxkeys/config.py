@@ -13,7 +13,7 @@ DEFAULTS = {
     "corners": 17, "spacing": 3, "border": 1, "raised": False, "font": "Sans", "bold": False, "letter_size": 100,
     "my_themes": [], "my_theme": "",  # each has a name and a whole look; the name of the one in use
     # keys
-    "emoji_row": True, "emoji_open": True, "function_row": True, "show_shift": True, "show_altgr": True, "enlarge": False, "hold_accents": True, "swipe_space": True, "game": False,
+    "emoji_row": True, "emoji_open": True, "function_row": True, "show_shift": True, "show_altgr": True, "enlarge": False, "hold_accents": True, "swipe_space": True, "game": False, "game_keyboard": "tuxkeys",  # which keyboard opens in the game mode of Steam: tuxkeys or steam
     # place
     "place": "full",  # full, top, split, float, left or right; heights in % of the screen, float_shape is the width in % of the height
     "height": 35, "float_height": 35, "float_shape": 245, "reserve_space": True, "position": None,

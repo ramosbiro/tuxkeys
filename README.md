@@ -74,6 +74,17 @@ Open **TuxKeys Gamepad** from the menu, or the tools of the keyboard, before the
 
 Good to know: on a handheld with its own controls, games may take this one as player 2. Steam's game mode (gamescope) shows other programs over the game but, up to version 3.17.1, does not pass them the touches, so there the gamepad needs a newer one; desktop mode has no such limit. The PlayStation and Nintendo letters are only drawings: the game still sees an Xbox controller.
 
+## In the game mode of Steam
+
+On Bazzite, SteamOS and the like, the keyboard button of Steam can open TuxKeys above the game. Choose it in **Settings → Keys → Keyboard in game mode**. It is moved with the gamepad like the keyboard of Steam:
+
+- the directional pad or the stick moves the mark;
+- **A** types (hold it for accents) and **B** closes;
+- **X** erases, **Y** is space and **L2** is shift;
+- **R2** is enter and **L1**/**R1** move the cursor.
+
+It needs Steam with remote debugging on, as Decky Loader leaves it, and InputPlumber. TuxKeys turns neither of them on. Without them, Steam keeps its own keyboard.
+
 ## Is my system supported?
 
 | Desktop | Window | Layout |

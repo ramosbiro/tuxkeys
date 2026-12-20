@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.5.0 (2026-12-19)
+
+In the game mode of Steam (gamescope), the keyboard button opens TuxKeys above the game, in place of the keyboard of Steam:
+
+- Moved with the gamepad, as the keyboard of Steam: the directional pad or the stick moves the mark, A types (held: accents), B closes, X erases, Y is space, L2 is shift, R2 or Menu is enter, L1 and R1 move the cursor, L3 is caps lock. While it is open, the game does not see the gamepad; on closing it gets it back as it was.
+- A choice in Settings, Keys: TuxKeys or the keyboard of Steam. It takes effect at once. The side menus of Steam keep its own keyboard.
+- The keys drawn follow the layout gamescope was started with.
+- From the shortcut in Steam, TuxKeys opens only its settings, full screen and large enough to touch.
+- It needs Steam with remote debugging on, as Decky Loader leaves it, and InputPlumber for the gamepad. Without them nothing changes. TuxKeys never turns them on. If TuxKeys stops, the keyboard of Steam comes back within seconds.
+
 ## 0.4.0 (2026-12-16)
 
 Logins filled in, like on a phone:

@@ -1,7 +1,9 @@
 """One running keyboard per session; `tuxkeys toggle` talks to it over D-Bus."""
 import os
+import shutil
 import subprocess
 import sys
+import threading
 import time
 
 import gi
@@ -173,6 +175,8 @@ class App(Gtk.Application):
         install.connect("activate", lambda _a, _p: (self.withdraw_notification("update"), self.updater.install()))
         self.add_action(install)
         self.updater.start()
+        if not getattr(self, "covers_screen", False):
+            GLib.timeout_add_seconds(20, self._game_mode_service)
         if self.config["version"] != __version__:
             if self.config["version"] or self.config["starts"]:  # not on the first day
                 GLib.timeout_add_seconds(2, self._updated)
@@ -200,6 +204,14 @@ class App(Gtk.Application):
         elif "--background" not in words:
             self.show()
         return 0
+
+    def _game_mode_service(self):
+        """Where there is a game mode of Steam, the service that brings TuxKeys there is put in place (gamemode.py)."""
+        command = shutil.which("tuxkeys") or os.path.expanduser("~/.local/bin/tuxkeys")
+        if os.path.isfile(command) and os.access(command, os.X_OK):
+            from . import gamemode
+            threading.Thread(target=gamemode.install_service, args=(command,), daemon=True).start()
+        return False
 
     def show(self, again=2):
         """A desktop that is too busy to answer leaves the window open without ever drawing it: then it is opened again."""
