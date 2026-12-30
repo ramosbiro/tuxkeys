@@ -2,7 +2,7 @@
 
 This project follows [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.5.2 (2026-12-30), test build
 
 - The key that hides the keyboard is now in the corner, beside the right arrow and below Page Down, always with a border. The menu key took its old place.
 - "Up" stands exactly on "down", and both Shift keys have the same width (not in the Japanese keyboard). Tab, Caps and the left Shift are a little narrower.
