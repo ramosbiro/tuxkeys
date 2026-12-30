@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.5.3 (2026-12-30), test build
+
+- The border of the key that hides the keyboard follows the color chosen for borders. Without one, it keeps the accent of the theme.
+
 ## 0.5.2 (2026-12-30), test build
 
 - The key that hides the keyboard is now in the corner, beside the right arrow and below Page Down, always with a border. The menu key took its old place.

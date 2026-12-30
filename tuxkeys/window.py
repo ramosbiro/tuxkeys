@@ -1516,9 +1516,9 @@ class KeyboardWindow(Gtk.Window):
                 cr.set_source(glow)
                 cr.fill_preserve()
                 on = True
-            leave = key.name == "@hide"  # always with a border, so that it is found at once
+            leave = key.name == "@hide"  # always with a border, so that it is found at once: in the color chosen for borders, or in the accent of the theme
             if on or edge or leave:
-                cr.set_source_rgba(*(colors["accent"] if on or leave else line), self._edge)
+                cr.set_source_rgba(*(colors["accent"] if on or leave and not {"line", "special_line"} & set(config["colors"]) else line), self._edge)
                 cr.set_line_width(max(2, edge) if on or leave else edge)
                 cr.stroke()
             cr.new_path()
