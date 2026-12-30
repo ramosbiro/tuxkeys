@@ -29,7 +29,7 @@ function key([name, weight, kind, legend]) {
     const t = plain && !letter && top !== a ? top : '', c = plain && third !== a && third !== top ? third : ''
     b.innerHTML = `<b>${esc(main || '')}</b>` + (t ? `<small class="t">${esc(t)}</small>` : '') + (c ? `<small class="b">${esc(c)}</small>` : '')
     if (isDead) b.classList.add('dead'); if (t || c) b.classList.add('two'); b.setAttribute('aria-label', main || 'space')
-  } else if (kind === 'action') { b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[legend]}</svg>`; b.setAttribute('aria-label', legend) }
+  } else if (kind === 'action') { b.innerHTML = `<svg viewBox="0 0 24 24">${ICON[legend]}</svg>`; b.setAttribute('aria-label', legend); if (name === '@hide') b.classList.add('leave') }
   else { b.textContent = legend; if ('←↑↓→❖⌫⇧☰↵'.includes(legend)) b.classList.add('big') }
   const n = name === 'RIGHTSHIFT' ? 'LEFTSHIFT' : name
   if (mods.has(n) || name === 'CAPSLOCK' && caps) b.classList.add('on')

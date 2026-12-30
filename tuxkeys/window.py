@@ -1516,9 +1516,10 @@ class KeyboardWindow(Gtk.Window):
                 cr.set_source(glow)
                 cr.fill_preserve()
                 on = True
-            if on or edge:
-                cr.set_source_rgba(*(colors["accent"] if on else line), self._edge)
-                cr.set_line_width(max(2, edge) if on else edge)
+            leave = key.name == "@hide"  # always with a border, so that it is found at once
+            if on or edge or leave:
+                cr.set_source_rgba(*(colors["accent"] if on or leave else line), self._edge)
+                cr.set_line_width(max(2, edge) if on or leave else edge)
                 cr.stroke()
             cr.new_path()
         if key.kind == "tab":

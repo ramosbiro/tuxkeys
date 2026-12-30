@@ -13,6 +13,22 @@ class LayoutTest(unittest.TestCase):
                     self.assertGreaterEqual(key.weight, 50)
                     self.assertTrue(key.kind == "action" or key.name in KEYS, key.name)
 
+    def test_arrows_and_the_key_that_hides(self):
+        def spans(row):
+            x, found = 0, {}
+            for key in row:
+                found[key.name] = (x, x + key.weight)
+                x += key.weight
+            return found
+        for standard in ("ansi", "iso", "abnt2", "jis", "ks"):
+            above, below = map(spans, geometry.rows(standard)[-2:])
+            self.assertEqual(above["UP"], below["DOWN"], standard)
+            self.assertEqual((below["LEFT"][1], below["RIGHT"][0]), below["DOWN"])
+            self.assertEqual((below["RIGHT"][0], below["@hide"][1]), above["PAGEDOWN"])
+            self.assertEqual(below["RIGHT"][1], below["@hide"][0])
+            left, right = (above[name][1] - above[name][0] for name in ("LEFTSHIFT", "RIGHTSHIFT"))
+            self.assertTrue(left == right or standard == "jis", standard)
+
     def test_every_keyboard_can_be_hidden(self):
         standard = geometry.standard_for("br")
         for rows in (geometry.rows(standard, True), geometry.rows(standard, False), geometry.small_rows(standard), geometry.game_rows(),

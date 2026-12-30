@@ -37,6 +37,11 @@ def _row_top():
     return [_func("ESC", "Esc")] + [_func(f"F{i}", f"F{i}") for i in range(1, 13)] + [_func("HOME", "Home", 150), _func("END", "End", 150)]
 
 
+def _arrow(standard):
+    """How wide the arrows are. "Up" stands on "down", and Page Down on "right" and on the key that hides the keyboard."""
+    return 84 if standard == "iso" else 80
+
+
 def _row_bottom(standard):
     left = [_mod("LEFTCTRL", "Ctrl", 125), _mod("LEFTMETA", "❖", 125), _mod("LEFTALT", "Alt", 125), Key("@layout", 100, "action", "layout")]
     space, altgr = [Key("SPACE", 0, "char", "")], _mod("RIGHTALT", "AltGr", 100)
@@ -46,8 +51,9 @@ def _row_bottom(standard):
         middle = [_func("HANJA", "한자", 80)] + space + [_func("HANGEUL", "한/영", 100), altgr._replace(weight=80)]
     else:
         middle = space + [altgr]
-    right = [Key(f"@{name}", 90, "action", name) for name in ("size", "settings", "hide")]
-    right += [_func("COMPOSE", "☰", 90), _func("LEFT", "←"), _func("DOWN", "↓"), _func("RIGHT", "→")]
+    side = _arrow(standard)
+    right = [Key(f"@{name}", 90, "action", name) for name in ("size", "settings")] + [_func("COMPOSE", "☰", 90)]
+    right += [_func("LEFT", "←", side), _func("DOWN", "↓", side), _func("RIGHT", "→", side), Key("@hide", side, "action", "hide")]
     row = left + middle + right
     spare = 1600 - sum(k.weight for k in row)  # the space bar takes whatever is left
     return [k._replace(weight=spare) if k.name == "SPACE" else k for k in row]
@@ -72,19 +78,16 @@ def _rows(standard):
     if standard == "jis":
         extra, backspace = ["YEN"], backspace._replace(weight=100)
     second = _char(*digits, *extra) + [backspace, _func("INSERT", "Ins")]
-    third = [_func("TAB", "Tab ⇥", 150)] + _char(*"QWERTYUIOP", "LEFTBRACE", "RIGHTBRACE") + _char("BACKSLASH", weight=150) + [_func("DELETE", "Del")]
-    fourth = [Key("CAPSLOCK", 175, "mod", "Caps")] + _char(*"ASDFGHJKL", "SEMICOLON", "APOSTROPHE") + [_func("ENTER", "Enter ↵", 225), _func("PAGEUP", "PgUp")]
+    third = [_func("TAB", "Tab ⇥", 135)] + _char(*"QWERTYUIOP", "LEFTBRACE", "RIGHTBRACE") + _char("BACKSLASH", weight=165) + [_func("DELETE", "Del")]
+    fourth = [Key("CAPSLOCK", 158, "mod", "Caps")] + _char(*"ASDFGHJKL", "SEMICOLON", "APOSTROPHE") + [_func("ENTER", "Enter ↵", 242), _func("PAGEUP", "PgUp")]
     letters = _char(*"ZXCVBNM", "COMMA", "DOT", "SLASH")
-    left, right, before, after = 225, 171, [], []
-    if standard in ("iso", "abnt2"):
-        before, left = _char("102ND"), 125
-    if standard in ("abnt2", "jis"):
-        after, right = _char("RO"), right - 100 if standard == "jis" else right
-    if standard == "abnt2":
-        left, right = 98, 98
-    used = sum(k.weight for k in letters + before + after) + left + 204
-    right = 1600 - used
-    fifth = [_mod("LEFTSHIFT", "⇧", left)] + before + letters + after + [_mod("RIGHTSHIFT", "⇧", right), _func("UP", "↑"), _func("PAGEDOWN", "PgDn", 104)]
+    before = _char("102ND") if standard in ("iso", "abnt2") else []
+    after = _char("RO") if standard in ("abnt2", "jis") else []
+    side = _arrow(standard)
+    spare = 1600 - sum(k.weight for k in before + letters + after) - 3 * side
+    left = 180 if standard == "jis" else spare // 2  # both the same; the Japanese one has no key beside the left Shift, and Z has to stay under S
+    right = spare - left
+    fifth = [_mod("LEFTSHIFT", "⇧", left)] + before + letters + after + [_mod("RIGHTSHIFT", "⇧", right), _func("UP", "↑", side), _func("PAGEDOWN", "PgDn", 2 * side)]
     return [_row_top(), second, third, fourth, fifth, _row_bottom(standard)]
 
 
@@ -105,8 +108,8 @@ def level_for(width, least, allowed=PHONE):
 def small_rows(standard):
     """No function row, no navigation column."""
     rows = [[key for key in row if key.name not in ("INSERT", "DELETE", "PAGEUP", "PAGEDOWN", "UP", "COMPOSE")] for row in _rows(standard)[1:]]
-    last = [key._replace(weight=90) if key.kind in ("mod", "action") else key for key in rows[-1] if key.name not in ("LEFT", "DOWN", "RIGHT", "@size")]
-    rows[-1] = last + [_func(name, sign, 80) for name, sign in (("LEFT", "←"), ("UP", "↑"), ("DOWN", "↓"), ("RIGHT", "→"))]
+    last = [key._replace(weight=90) if key.kind in ("mod", "action") else key for key in rows[-1] if key.name not in ("LEFT", "DOWN", "RIGHT", "@size", "@hide")]
+    rows[-1] = last + [_func(name, sign, 80) for name, sign in (("LEFT", "←"), ("UP", "↑"), ("DOWN", "↓"), ("RIGHT", "→"))] + [Key("@hide", 90, "action", "hide")]
     return [_stretch(row, 1430, "SPACE") for row in rows]
 
 

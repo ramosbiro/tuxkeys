@@ -37,6 +37,7 @@ nav{display:flex;gap:.6rem;align-items:center}.lang{background:none;border:0;min
 #board .key{flex:var(--w) 1 0;min-width:0;margin:1.5px;position:relative;display:grid;place-items:center;border:1px solid var(--ln);border-radius:calc(var(--u)*.17);background:var(--key);color:inherit;padding:0;cursor:pointer;font-size:calc(var(--u)*.36);line-height:1;overflow:hidden;touch-action:none}
 #board .key.sp{background:var(--sp);font-size:calc(var(--u)*.25)}#board .key.big{font-size:calc(var(--u)*.36)}
 #board .key small{position:absolute;right:9%;font-size:calc(var(--u)*.2);color:var(--so)}#board .key small.t{top:10%}#board .key small.b{bottom:10%}
+#board .key.leave{border:2px solid var(--ac)}
 #board .key.dead{color:var(--ac)}#board .key.two>b{transform:translateX(-18%)}#board .key b{font-weight:400}
 #board .key.down,#board .key.on{background:color-mix(in srgb,var(--ac) 30%,var(--key));border-color:var(--ac)}
 #board.game .g1{background:radial-gradient(circle,color-mix(in srgb,var(--ac) 85%,var(--key)),color-mix(in srgb,var(--ac) 45%,var(--key)));border-color:var(--ac)}
