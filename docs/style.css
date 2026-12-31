@@ -63,7 +63,8 @@ figcaption{margin-top:1rem;max-width:30em}figcaption b{display:block;font:400 1.
 .cmd{display:flex;gap:1rem;align-items:center;background:var(--deep);border:1px solid var(--rim);border-radius:14px;padding:1rem 1.2rem}.cmd pre{flex:1;min-width:0;overflow-x:auto;font:400 1.05rem/1.7 ui-monospace,"Cascadia Mono",Consolas,monospace}
 .install p{margin-top:1rem;color:#d7e0f7}.install .small{font-size:1rem;color:var(--pale)}
 .made dl{margin:2.5rem 0 2rem;border-top:1px solid #c5d0ea}.made dl div{display:grid;grid-template-columns:minmax(0,17rem) minmax(0,1fr);gap:.2rem 2rem;padding:1rem 0;border-bottom:1px solid #c5d0ea}.made dt{font-weight:700}.made dd{margin:0;color:var(--soft)}
-.give{background:var(--gold);color:#2a1f04}.give p{margin-top:1rem}.give .button{background:var(--navy);color:#fff;box-shadow:0 4px 0 #0a1635}.give .button.quiet{background:#fff1cf;color:#2a1f04;box-shadow:0 4px 0 #c79a35}
+.give{background:var(--gold);--gift:var(--navy);--gift-ink:#f5f7fb}.gift .actions .help{margin-top:0}
+:root{--help:#ff6a5e;--help-ink:#2b0502;--help-curve:10px}
 footer{background:var(--deep);color:var(--pale);padding:2.5rem clamp(1rem,6vw,6rem);display:grid;gap:.6rem}
 @media(max-width:820px){.pitch,.pair,.play,.trio{grid-template-columns:minmax(0,1fr)}.pair.flip>:first-child{order:0}#top{gap:1.6rem;padding-top:5.6rem}.made dl div{grid-template-columns:1fr}.themes{margin-left:-8px}#board:not(.split,.phone) .key small.b{display:none}.cmd{flex-direction:column;align-items:stretch}#sheet{min-height:5rem}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
