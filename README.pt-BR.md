@@ -81,7 +81,13 @@ Ele usa a internet para duas coisas: algumas vezes por dia pergunta ao GitHub se
 
 ## Feito com
 
-Python 3, GTK 3, Cairo e Pango na janela e nas teclas; layer-shell do Wayland ou X11 para ficar por cima sem roubar o foco; libxkbcommon e a base XKB nos layouts; uinput do kernel para digitar; libinput, por um touchpad virtual, nos gestos; [Vosk](https://alphacephei.com/vosk/) para entender a fala; Secret Service nas contas; D-Bus e AT-SPI para conversar com o ambiente.
+- **Janela e teclas:** Python 3, GTK 3, Cairo e Pango; layer-shell do Wayland ou X11 para ficar por cima sem tirar o foco.
+- **Entrada:** uinput do kernel para digitar e para ser um controle; libinput, por um touchpad virtual, nos gestos.
+- **Layouts:** libxkbcommon e a base XKB.
+- **Serviços:** [Vosk](https://alphacephei.com/vosk/) para entender a fala; Secret Service nas contas; D-Bus e AT-SPI para conversar com o ambiente.
+- **Ideia central:** o sistema vê dispositivos comuns, e os símbolos vêm da mesma base que o ambiente usa; por isso, o que a tecla mostra é o que ela digita.
+
+Arquitetura, decisões, números e limites: **[TECNOLOGIA.md](TECNOLOGIA.md)**.
 
 ## Participar
 

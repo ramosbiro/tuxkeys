@@ -2,7 +2,7 @@ Name:           tuxkeys
 Version:        %{tux_version}
 Release:        1
 Summary:        Full on-screen keyboard with every key and every layout
-License:        GPL-3.0-or-later
+License:        GPL-3.0-or-later AND CC-BY-SA-4.0
 URL:            https://ramosbiro.github.io/tuxkeys/
 Source0:        tuxkeys-%{version}.tar.gz
 BuildArch:      noarch

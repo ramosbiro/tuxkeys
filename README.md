@@ -111,7 +111,13 @@ Translations, test reports and code are welcome: see [CONTRIBUTING.md](CONTRIBUT
 
 ## Made with
 
-Python 3, GTK 3, Cairo and Pango for the window and the keys; Wayland layer-shell or X11 to stay on top without taking the focus; libxkbcommon and the XKB database for the layouts; the kernel's uinput to type and to be a controller; libinput, through a virtual touchpad, for the gestures; [Vosk](https://alphacephei.com/vosk/) to understand speech; the Secret Service for the accounts; D-Bus and AT-SPI to talk to the desktop. No dependency outside what distributions already ship.
+- **Window and keys:** Python 3, GTK 3, Cairo and Pango; Wayland layer-shell or X11 to stay on top without taking the focus.
+- **Input:** the kernel's uinput to type and to be a controller; libinput, through a virtual touchpad, for the gestures.
+- **Layouts:** libxkbcommon and the XKB database.
+- **Services:** [Vosk](https://alphacephei.com/vosk/) to understand speech; the Secret Service for the accounts; D-Bus and AT-SPI to talk to the desktop.
+- **Central idea:** the system sees ordinary devices, and the labels come from the same database the desktop uses, so what the key shows is what it types. Except for the optional voice typing, no dependency outside what distributions already ship.
+
+Architecture, decisions, numbers and limits: **[TECHNOLOGY.md](TECHNOLOGY.md)**.
 
 See the [roadmap](docs/ROADMAP.md) for what comes next.
 

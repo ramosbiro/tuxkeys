@@ -7,3 +7,8 @@ Copyright: 2026 Leandro Ramos
 License: GPL-3+
  On Debian systems the full text of the GNU General Public License version 3
  is in /usr/share/common-licenses/GPL-3.
+
+Files: tuxkeys/words/*
+Copyright: Hermit Dave (FrequencyWords, from OpenSubtitles 2018); 2026 Leandro Ramos, for the changes
+License: CC-BY-SA-4.0
+ The full text is at https://creativecommons.org/licenses/by-sa/4.0/legalcode

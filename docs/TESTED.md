@@ -24,5 +24,5 @@
 Not tried yet: a whole game, the quick menu of Steam, updating on openSUSE and on immutable systems, Hyprland, COSMIC, SteamOS, Cinnamon. If you have one of them, please
 [tell us how it went](https://github.com/ramosbiro/tuxkeys/issues/new/choose).
 
-Known limits: login and lock screens belong to the desktop; SteamOS game mode (gamescope) does not accept panels from
-other programs; layouts added from TuxKeys on Sway, Hyprland and X11 last until you log out.
+Known limits: login and lock screens belong to the desktop; over a game, in the game mode of Steam, the keyboard needs remote
+debugging already on and InputPlumber (since 0.5.0, not tried yet on many devices); layouts added from TuxKeys on Sway, Hyprland and X11 last until you log out.
