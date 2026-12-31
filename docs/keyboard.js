@@ -7,7 +7,7 @@ const G1 = ['W', 'A', 'S', 'D', 'UP', 'LEFT', 'DOWN', 'RIGHT'], G2 = ['Q', 'E', 
 const EMOJI = [...'😀😂😍🥰😎🤔😭🥳👍🙏👏💪❤🔥🎉🐧☕🍕🎮🚀'], HOLD = ['LEFTSHIFT', 'LEFTCTRL', 'LEFTALT', 'LEFTMETA', 'RIGHTALT']
 const ICON = { layout: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>', size: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', settings: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="15" cy="6" r="1.5"/><circle cx="8" cy="12" r="1.5"/><circle cx="14" cy="18" r="1.5"/>',
   hide: '<path d="M3 4h18v9H3zM8 17l4 4 4-4"/>', emoji: '<circle cx="12" cy="12" r="9"/><path d="M8 14q4 4 8 0M9 9v.5M15 9v.5"/>' }
-let data, layout, words = [], shape = innerWidth < 820 ? 'phone' : 'whole', mods = new Set(), caps = false, symbols = false, dead = '', typed = '', smiles = true, pt = false
+let data, layout, words = [], shape = innerWidth < 820 ? 'phone' : 'whole', mods = new Set(), caps = false, symbols = false, dead = '', typed = '', smiles = true, pt = false, tongue = 'en', tell = t => t
 
 const label = n => layout.k[n] || []
 const flags = n => Array.isArray(label(n).at(-1)) ? label(n).at(-1) : []
@@ -124,27 +124,31 @@ for (const [name, value] of Object.entries(THEMES)) {
   $('#themes').append(b)
 }
 
+const w = (p, e) => pt ? p : tell(e)
 const SYSTEMS = [['Debian, Ubuntu, Mint', 'sudo apt install ./tuxkeys_*_all.deb'], ['Fedora', 'sudo dnf install ./tuxkeys-*.noarch.rpm'], ['Bazzite', 'sudo rpm-ostree install ./tuxkeys-*.noarch.rpm', 'Restart afterwards.', 'Reinicie depois.'],
   ['openSUSE', 'sudo zypper install --allow-unsigned-rpm ./tuxkeys-*.noarch.rpm'], ['Arch, CachyOS', 'curl -LO https://raw.githubusercontent.com/ramosbiro/tuxkeys/main/packaging/PKGBUILD && makepkg -si'],
   ['Home folder only', 'git clone https://github.com/ramosbiro/tuxkeys && cd tuxkeys && make install-user', 'For read-only systems such as SteamOS. Nothing outside your folder changes.', 'Para sistemas protegidos, como o SteamOS. Nada fora da sua pasta muda.', 'Só na sua pasta']]
 let system = 0
 function install(i) {
   system = i; const [, cmd, en, br] = SYSTEMS[i]; $('#cmd').textContent = cmd
-  const needs = i < 4; $('#note').innerHTML = (needs ? pt ? 'Antes, baixe o pacote na <a href="https://github.com/ramosbiro/tuxkeys/releases/latest">versão mais recente</a> e abra o terminal nessa pasta. ' : 'First download the package from the <a href="https://github.com/ramosbiro/tuxkeys/releases/latest">latest release</a> and open a terminal in that folder. ' : '') + ((pt ? br : en) || '')
-  $('#tabs').replaceChildren(...SYSTEMS.map((s, j) => { const b = el('button'); b.type = 'button'; b.role = 'tab'; b.ariaSelected = j === i; b.textContent = pt && s[4] || s[0]; b.onclick = () => install(j); return b }))
+  const needs = i < 4; $('#note').innerHTML = (needs ? w('Antes, baixe o pacote na <a href="https://github.com/ramosbiro/tuxkeys/releases/latest">versão mais recente</a> e abra o terminal nessa pasta. ', 'First download the package from the <a href="https://github.com/ramosbiro/tuxkeys/releases/latest">latest release</a> and open a terminal in that folder. ') : '') + (en ? w(br, en) : '')
+  $('#tabs').replaceChildren(...SYSTEMS.map((s, j) => { const b = el('button'); b.type = 'button'; b.role = 'tab'; b.ariaSelected = j === i; b.textContent = s[4] ? w(s[4], s[0]) : s[0]; b.onclick = () => install(j); return b }))
 }
-$('#copy').onclick = async e => { const b = e.currentTarget, old = b.textContent; try { await navigator.clipboard.writeText($('#cmd').textContent); b.textContent = pt ? 'Copiado' : 'Copied' } catch { getSelection().selectAllChildren($('#cmd')) } setTimeout(() => b.textContent = old, 1500) }
+$('#copy').onclick = async e => { const b = e.currentTarget, old = b.textContent; try { await navigator.clipboard.writeText($('#cmd').textContent); b.textContent = w('Copiado', 'Copied') } catch { getSelection().selectAllChildren($('#cmd')) } setTimeout(() => b.textContent = old, 1500) }
 
 function speak(portuguese) {
-  pt = portuguese; document.documentElement.lang = pt ? 'pt-BR' : 'en'; $('.lang').textContent = pt ? 'EN' : 'PT'; $('.lang').ariaLabel = pt ? 'English' : 'Português'
-  document.title = pt ? 'TuxKeys: o teclado completo na tela do Linux' : 'TuxKeys: a full on-screen keyboard for Linux'
+  pt = portuguese; document.documentElement.lang = pt ? 'pt-BR' : 'en'; const b = $('.lang'); if (b) { b.textContent = pt ? 'EN' : 'PT'; b.ariaLabel = pt ? 'English' : 'Português' }
+  document.title = w('TuxKeys: o teclado completo na tela do Linux', 'TuxKeys: a full on-screen keyboard for Linux')
   for (const e of document.querySelectorAll('[data-pt]')) { e.dataset.en ??= e.innerHTML; e.innerHTML = pt ? e.dataset.pt : e.dataset.en }
   install(system)
 }
-$('.lang').onclick = () => { speak(!pt); history.replaceState(null, '', pt ? '?lang=pt' : '?lang=en') }
+$('.lang').onclick = () => { speak(!pt); tongue = pt ? 'pt' : 'en'; history.replaceState(null, '', pt ? '?lang=pt' : '?lang=en') }
 const asked = new URLSearchParams(location.search)
-speak(asked.get('lang') ? asked.get('lang').startsWith('pt') : navigator.language.startsWith('pt'))
+speak(asked.get('lang') ? asked.get('lang').startsWith('pt') : navigator.language.startsWith('pt')); tongue = pt ? 'pt' : asked.get('lang') || navigator.language.slice(0, 2)
+const own = () => asked.get('layout') || { pt: 'br', es: 'es', fr: 'fr', de: 'de', it: 'it', ru: 'ru', pl: 'pl', tr: 'tr', uk: 'ua', el: 'gr', ar: 'ara', hi: 'in', ja: 'jp', ko: 'kr' }[tongue] || 'us'
+// the other languages, with the flags; without them the button above goes on. The layout of the keyboard goes with the language
+import('/idiomas/pagina.js?v=1').then(m => m.page($('.lang'), new URL('textos.js?v=1', document.baseURI).href, (k, say) => { const before = own(); tongue = k; tell = say; speak(k === 'pt'); if (data && own() !== before) choose(own()) })).catch(() => {})
 fetch('layouts.json').then(r => r.json()).then(d => {
   data = d; $('#layout').append(...d.layouts.map(l => new Option(l.name, l.id))); layout = d.layouts[0]; setShape(shape)
-  choose(asked.get('layout') || (pt ? 'br' : { es: 'es', fr: 'fr', de: 'de', it: 'it', ru: 'ru', pl: 'pl', tr: 'tr', uk: 'ua', el: 'gr', ar: 'ara', hi: 'in', ja: 'jp', ko: 'kr' }[navigator.language.slice(0, 2)] || 'us'))
+  choose(own())
 })
