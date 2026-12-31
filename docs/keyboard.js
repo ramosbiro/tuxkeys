@@ -147,7 +147,7 @@ const asked = new URLSearchParams(location.search)
 speak(asked.get('lang') ? asked.get('lang').startsWith('pt') : navigator.language.startsWith('pt')); tongue = pt ? 'pt' : asked.get('lang') || navigator.language.slice(0, 2)
 const own = () => asked.get('layout') || { pt: 'br', es: 'es', fr: 'fr', de: 'de', it: 'it', ru: 'ru', pl: 'pl', tr: 'tr', uk: 'ua', el: 'gr', ar: 'ara', hi: 'in', ja: 'jp', ko: 'kr' }[tongue] || 'us'
 // the other languages, with the flags; without them the button above goes on. The layout of the keyboard goes with the language
-import('/idiomas/vida.js?v=1').then(m => m.page($('.lang'), new URL('textos.js?v=1', document.baseURI).href, (k, say) => { const before = own(); tongue = k; tell = say; speak(k === 'pt'); if (data && own() !== before) choose(own()) },
+import('/idiomas/vida.js?v=2').then(m => m.page($('.lang'), new URL('textos.js?v=1', document.baseURI).href, (k, say) => { const before = own(); tongue = k; tell = say; speak(k === 'pt'); if (data && own() !== before) choose(own()) },
   { cards: '.trio figure, .pair, .play > *, .made dl > div, .gift', leads: '.fits > h2, .install > h2, .made > h2' })).catch(() => {})
 fetch('layouts.json').then(r => r.json()).then(d => {
   data = d; $('#layout').append(...d.layouts.map(l => new Option(l.name, l.id))); layout = d.layouts[0]; setShape(shape)
