@@ -123,6 +123,9 @@ See the [roadmap](docs/ROADMAP.md) for what comes next.
 
 TuxKeys is one of three siblings: [TuxVolt](https://github.com/ramosbiro/tuxvolt) controls the hardware, and [TuxGrip](https://github.com/ramosbiro/tuxgrip) sets up the built-in controllers of handhelds.
 
+## Support
+This project is made by one person, in free time, and it is free, with no ads and no accounts. If it was useful to you, your support, of any amount, helps the work to go on. **[Support](https://ramosbiro.github.io/apoio/?lang=en)** (Pix, for Brazilian banks). A star or a report also helps.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE). The word lists in `tuxkeys/words` are [CC BY-SA 4.0](tuxkeys/words/README.md). Not affiliated with any desktop, distribution or manufacturer.

@@ -93,4 +93,7 @@ Arquitetura, decisões, números e limites: **[TECNOLOGIA.md](TECNOLOGIA.md)**.
 
 Traduções, relatos de teste e código são bem-vindos: veja [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Apoie
+Este projeto é feito por uma pessoa só, nas horas livres, e é gratuito, sem anúncios e sem cadastro. Se ele foi útil para você, o seu apoio, de qualquer valor, ajuda a dar continuidade ao trabalho. **[Apoiar por Pix](https://ramosbiro.github.io/apoio/?lang=pt)**
+
 Licença [GPL-3.0-or-later](LICENSE). Sem vínculo com ambientes, distribuições ou fabricantes.
