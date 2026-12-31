@@ -121,7 +121,7 @@ Architecture, decisions, numbers and limits: **[TECHNOLOGY.md](TECHNOLOGY.md)**.
 
 See the [roadmap](docs/ROADMAP.md) for what comes next.
 
-TuxKeys is one of three siblings: [TuxVolt](https://github.com/ramosbiro/tuxvolt) controls the hardware, and [TuxGrip](https://github.com/ramosbiro/tuxgrip) sets up the built-in controllers of handhelds.
+TuxKeys is one of three siblings: [TuxVolt](https://github.com/ramosbiro/tuxvolt) controls the hardware, and [TuxJoy](https://github.com/ramosbiro/tuxjoy) sets up the built-in controllers of handhelds.
 
 ## Support
 This project is made by one person, in free time, and it is free, with no ads and no accounts. If it was useful to you, your support, of any amount, helps the work to go on. **[Support](https://ramosbiro.github.io/apoio/?lang=en)** (Pix, for Brazilian banks). A star or a report also helps.
