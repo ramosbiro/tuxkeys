@@ -2,7 +2,7 @@
 
 This project follows [semantic versioning](https://semver.org).
 
-## 0.5.4 (2026-12-31, test build)
+## 0.5.4 (2026-12-31)
 
 - Clearer wording in Portuguese.
 
