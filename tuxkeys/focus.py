@@ -130,6 +130,14 @@ class FocusWatcher:
             if here.get_role() in (self._atspi.Role.DOCUMENT_WEB, self._atspi.Role.DOCUMENT_FRAME, self._atspi.Role.FRAME):
                 return
 
+    def reveal(self):
+        """Asks the program to show the field, that the keyboard may have left out of the window. Not all of them obey."""
+        try:
+            if self._source and self.field.editable:
+                self._atspi.Component.scroll_to(self._source, self._atspi.ScrollType.ANYWHERE)
+        except (GLib.Error, AttributeError):
+            pass
+
     def text_before(self):
         """The field right before the password, when the page or the browser had already filled it."""
         try:

@@ -19,6 +19,7 @@ from .board import Board  # noqa: E402
 from .config import Config  # noqa: E402
 from .focus import FocusWatcher  # noqa: E402
 from .i18n import _  # noqa: E402
+from .lift import Lift  # noqa: E402
 from .rival import PlasmaKeyboard  # noqa: E402
 from .loginbar import LoginBar  # noqa: E402
 from .tray import Tray  # noqa: E402
@@ -151,7 +152,7 @@ class App(Gtk.Application):
         self.touchpad = Touchpad(self.mouse, connect=False)
         self.gamepad = GamepadDevice(lambda strong, weak: self.joystick and self.joystick.shake(strong, weak))
         source = layouts.Fixed(self.fixed_layout) if self.fixed_layout else layouts.detect()
-        self.arranger = Arranger(self)
+        self.arranger, self.lift = Arranger(self), Lift(self)
         self.watcher = FocusWatcher(self._field_focused, lambda field: self.logins.leaving(field))
         self.window = KeyboardWindow(self, Board(self.device), source, self.config)
         self.logins = LoginBar(self, self.window, self.watcher, ACCENTS)
@@ -170,6 +171,9 @@ class App(Gtk.Application):
         fitted = Gio.SimpleAction.new("fitted", GLib.VariantType.new("s"))
         fitted.connect("activate", lambda _a, value: (setattr(self.arranger, "fitted", value.unpack()), self.joystick and self.joystick.area.queue_draw()))
         self.add_action(fitted)
+        free = Gio.SimpleAction.new("free", GLib.VariantType.new("s"))
+        free.connect("activate", lambda _a, value: self.window.set_free(int(value.unpack())))
+        self.add_action(free)
         for name in ("donate", "donate-later"):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda a, _p: (self.withdraw_notification("donate"), a.get_name() == "donate" and self.donate()))
@@ -234,6 +238,7 @@ class App(Gtk.Application):
                 self.later(2000, lambda: self.window.get_visible() and not self.window.drawn and self.show(again - 1))
             self.rival.pause()
             self.window.refresh_emoji()
+            self.window._shown = True
             self.window.place()
             self.window.show_all()
             self.window.refresh_layout()
@@ -287,6 +292,7 @@ class App(Gtk.Application):
             self.window.clipboard.close()
             self.window.pad.cancel()
             self.arranger.restore()
+            self.lift.close()
             self.rival.resume()
             self.mouse.close()
             self.touchpad.close()
@@ -343,6 +349,7 @@ class App(Gtk.Application):
     def _field_focused(self, field, text):
         if field.editable and self.auto_show and not (self.joystick and self.joystick.get_visible()):
             self.show()
+            self.later(500, lambda: self.window.get_visible() and self.watcher.reveal())  # the window may be smaller now
         self.logins.moved(field, text)
 
     def set_logins(self, active, remember=True):

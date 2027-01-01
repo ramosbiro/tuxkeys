@@ -81,7 +81,7 @@ class KeyboardWindow(Gtk.Window):
         self.unit, self._pad, self._image, self._awaited = 40, 0, (None, None), None
         self.over = None  # drawn above the keys, in window coordinates
         self._origin, self._size, self._raw = (0, 0), (1, 1), (0, 0)  # of the keyboard inside the window; where the finger is on the screen
-        self.layered, self.drawn = layer_shell_available(), False
+        self.layered, self.drawn, self.free, self._shown = layer_shell_available(), False, 0, False  # free: the panel under it
         self.set_app_paintable(True)
         visual = self.get_screen().get_rgba_visual()
         if visual:
@@ -112,10 +112,20 @@ class KeyboardWindow(Gtk.Window):
 
     # ---- placement -------------------------------------------------------
 
+    def _gdk_monitor(self):
+        display = self.get_display()
+        return display.get_monitor_at_window(self.get_window()) if self.get_window() and self.get_visible() else None
+
     def _monitor(self):
         display = self.get_display()
         monitor = display.get_monitor_at_window(self.get_window()) if self.get_window() else None
         return (monitor or display.get_primary_monitor() or display.get_monitor(0)).get_geometry()
+
+    def set_free(self, free):
+        """How far from the edge of the screen the strip is: the height of the panel."""
+        if free != self.free and 0 <= free < self._monitor().height / 3:
+            self.free = free
+            self.place()
 
     @property
     def split(self):
@@ -239,18 +249,27 @@ class KeyboardWindow(Gtk.Window):
         self.position = [max(0, min(x, screen.width - width)), max(0, min(y, screen.height - height))]
         self._size = width, height
         if self.layered:
-            edge, overlay = GtkLayerShell.Edge, floating
+            edge, overlay, reserve = GtkLayerShell.Edge, floating, config["place"] in ("full", "top") and config["reserve_space"]
+            # On Plasma it goes over the menus too, and a strip in the layer of the panels keeps the room (lift.py)
+            over = self.app.lift.able and not floating and not covers and not config["fit"]
+            keeps = over and (reserve or full and settings)
             # OVERLAY is above full-screen windows, but there a docked keyboard would push the panel over itself
-            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY if floating or covers else GtkLayerShell.Layer.TOP)
+            GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY if floating or covers or over and not settings else GtkLayerShell.Layer.TOP)
             # Floating, the window covers the screen and the keyboard moves inside it: compositors
             # disagree about touch coordinates in a window that moves under the finger.
             self._origin = (self.position[0], screen.height - height - self.position[1]) if overlay else (0, 0)
             for side, anchored in ((edge.BOTTOM, config["place"] != "top"), (edge.TOP, overlay or config["place"] == "top"), (edge.LEFT, True), (edge.RIGHT, overlay or full)):
                 GtkLayerShell.set_anchor(self, side, anchored)
             GtkLayerShell.set_margin(self, edge.LEFT, 0 if overlay else self.position[0])
+            for side in (edge.BOTTOM, edge.TOP):  # past the panel, that the strip already is
+                GtkLayerShell.set_margin(self, side, self.free if keeps and (side == edge.TOP) == (config["place"] == "top") else 0)
             # forced on top, it covers: the game keeps its size
             if not self.sizer:  # while a finger changes the size, the other windows stay as they are
-                GtkLayerShell.set_exclusive_zone(self, -1 if overlay or covers else height if config["fit"] or config["place"] in ("full", "top") and config["reserve_space"] or full and settings else 0)
+                GtkLayerShell.set_exclusive_zone(self, -1 if overlay or covers or keeps else height if config["fit"] or reserve or full and settings else 0)
+                if keeps and self._shown:
+                    self.app.lift.keep(height, config["place"] == "top", self._gdk_monitor())
+                else:
+                    self.app.lift.drop()
             self.area.set_size_request(1, 1 if overlay else height)
             self.set_size_request(-1 if full or overlay else width, -1 if overlay else height)
             self.resize(1 if full or overlay else width, 1 if overlay else height)
@@ -1034,6 +1053,8 @@ class KeyboardWindow(Gtk.Window):
         self.pad.cancel()
         self.listener.stop()
         self.app.arranger.restore()
+        self._shown = False
+        self.app.lift.drop()
         self.symbols, self.typed, self.offers = False, "", []
         if self.logins:
             self.logins.hidden()

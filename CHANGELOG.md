@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.6.2 (2027-01-01)
+
+- **The keyboard no longer stays under the start menu** in KDE Plasma 6 on Wayland: it is above the menus of the panel.
+- **The window in use makes room for the keyboard** there: it moves up, and gets shorter when it does not fit. It goes back to its place and size when the keyboard is hidden. Full-screen windows stay as they are. This follows the option that keeps the other windows out of the keyboard.
+- When the keyboard opens by itself, TuxKeys asks the program to show the field that was touched. Not every program obeys.
+
 ## 0.6.1 (2027-01-01)
 
 - The icon in the notification area has its drawing also in a copy in the home folder that was updated by itself. It was showing the colorful icon of the menu.

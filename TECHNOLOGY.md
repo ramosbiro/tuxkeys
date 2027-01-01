@@ -4,7 +4,7 @@
 
 TuxKeys is a complete on-screen keyboard for Linux, which is also a touchpad and a gamepad. The hard part is Wayland: by design, an ordinary program cannot send keys to another one, stay above everything or know which field has the focus. TuxKeys types through a virtual device of the kernel and uses the interface that each desktop offers for the rest.
 
-This document describes version 0.6.1.
+This document describes version 0.6.2.
 
 ## Stack
 

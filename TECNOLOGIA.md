@@ -4,7 +4,7 @@
 
 O TuxKeys é um teclado completo na tela para Linux, que também é touchpad e joystick. A parte difícil é o Wayland: por projeto, um programa comum não pode enviar teclas a outro, ficar acima de tudo nem saber qual campo tem o foco. O TuxKeys digita por um dispositivo virtual do kernel e, para o resto, usa a interface que cada ambiente oferece.
 
-Este documento descreve a versão 0.6.1.
+Este documento descreve a versão 0.6.2.
 
 ## Stack
 
