@@ -242,6 +242,8 @@
  "tools": "Verktøy",
  "top": "Øverst",
  "touchpad": "Berøringsflate",
+ "tray": "Ikon i systemstatusfeltet",
+ "tray_note": "Trykk på ikonet ved klokken for å vise eller skjule tastaturet.",
  "undo": "Angre",
  "unpin": "Løsne",
  "update_failed": "Det gikk ikke. Sjekk internett og prøv igjen.",

@@ -242,6 +242,8 @@
  "tools": "Narzędzia",
  "top": "U góry",
  "touchpad": "Panel dotykowy",
+ "tray": "Ikona w obszarze powiadomień",
+ "tray_note": "Dotknij ikony obok zegara, aby pokazać lub ukryć klawiaturę.",
  "undo": "Cofnij",
  "unpin": "Odepnij",
  "update_failed": "Nie udało się. Sprawdź internet i spróbuj ponownie.",

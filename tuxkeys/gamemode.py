@@ -319,6 +319,11 @@ def run():
         covers_screen = True
         opened_at = 0
 
+        def set_tray(self, active, remember=True):
+            if remember:  # there is no notification area here; it is for the desktop
+                self.config.change(tray=active)
+                self._wait_from_login(active or self.auto_show)
+
         def set_auto_show(self, active, remember=True):
             if remember:  # only when the person changes it; here it never opens by itself
                 super().set_auto_show(active)
@@ -399,6 +404,11 @@ def settings():
     from .app import App
 
     class Settings(App):
+        def set_tray(self, active, remember=True):
+            if remember:  # there is no notification area here; it is for the desktop
+                self.config.change(tray=active)
+                self._wait_from_login(active or self.auto_show)
+
         def set_auto_show(self, active, remember=True):
             if remember:
                 super().set_auto_show(active)

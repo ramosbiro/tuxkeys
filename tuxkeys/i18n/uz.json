@@ -242,6 +242,8 @@
  "tools": "Vositalar",
  "top": "Tepada",
  "touchpad": "Sensorli panel",
+ "tray": "Bildirishnoma sohasidagi belgi",
+ "tray_note": "Klaviaturani ko‘rsatish yoki yashirish uchun soat yonidagi belgiga teging.",
  "undo": "Bekor qilish",
  "unpin": "Qadashni bekor qilish",
  "update_failed": "Bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.",

@@ -242,6 +242,8 @@
  "tools": "Orodja",
  "top": "Zgoraj",
  "touchpad": "Sledilna ploščica",
+ "tray": "Ikona v obvestilnem območju",
+ "tray_note": "Dotaknite se ikone ob uri, da prikažete ali skrijete tipkovnico.",
  "undo": "Razveljavi",
  "unpin": "Odpni",
  "update_failed": "Ni uspelo. Preverite internet in poskusite znova.",

@@ -37,6 +37,8 @@ Download the package from the [latest release](https://github.com/ramosbiro/tuxk
 
 Open **TuxKeys** from the menu. The same icon hides it. It is one program with two icons: **TuxKeys Gamepad** is a shortcut that goes straight to the [gamepad](#the-gamepad). For a shortcut or a hardware button, use `tuxkeys toggle`.
 
+To have it always at hand, turn on **Settings → Keys → Icon in the notification area**: a touch on the icon beside the clock shows or hides the keyboard, and the right button opens a short menu. GNOME shows these icons with the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/).
+
 ## Gestures worth knowing
 
 | To | Do |

@@ -242,6 +242,8 @@
  "tools": "Werkzeuge",
  "top": "Oben",
  "touchpad": "Touchpad",
+ "tray": "Symbol im Benachrichtigungsbereich",
+ "tray_note": "Das Symbol neben der Uhr antippen, um die Tastatur ein- oder auszublenden.",
  "undo": "Rückgängig",
  "unpin": "Lösen",
  "update_failed": "Das hat nicht geklappt. Prüfe das Internet und versuche es erneut.",

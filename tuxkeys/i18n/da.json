@@ -242,6 +242,8 @@
  "tools": "Værktøjer",
  "top": "Øverst",
  "touchpad": "Touchpad",
+ "tray": "Ikon i meddelelsesområdet",
+ "tray_note": "Tryk på ikonet ved uret for at vise eller skjule tastaturet.",
  "undo": "Fortryd",
  "unpin": "Frigør",
  "update_failed": "Det virkede ikke. Tjek internettet, og prøv igen.",

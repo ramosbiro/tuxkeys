@@ -4,7 +4,7 @@
 
 O TuxKeys é um teclado completo na tela para Linux, que também é touchpad e joystick. A parte difícil é o Wayland: por projeto, um programa comum não pode enviar teclas a outro, ficar acima de tudo nem saber qual campo tem o foco. O TuxKeys digita por um dispositivo virtual do kernel e, para o resto, usa a interface que cada ambiente oferece.
 
-Este documento descreve a versão 0.5.4.
+Este documento descreve a versão 0.6.0.
 
 ## Stack
 
@@ -42,6 +42,8 @@ flowchart LR
 As regras ficam separadas da janela. [`board.py`](tuxkeys/board.py) decide o que acontece quando uma tecla é tocada, [`pad.py`](tuxkeys/pad.py) interpreta os dedos no touchpad e [`logins.py`](tuxkeys/logins.py) decide quando oferecer ou guardar um login. Nenhum deles depende do GTK, e por isso são testados isoladamente.
 
 [`uinput.py`](tuxkeys/uinput.py) cria quatro dispositivos: teclado, mouse, touchpad e joystick. Do kernel em diante, o caminho é o mesmo de um hardware físico. [`layouts.py`](tuxkeys/layouts.py) tem uma classe para cada ambiente (Plasma, GNOME, Sway, Hyprland e X11), com a mesma interface para ler e trocar layouts.
+
+[`tray.py`](tuxkeys/tray.py) é o ícone na área de notificação. Fala StatusNotifierItem e o protocolo de menu dele direto pelo D-Bus, sem biblioteca a mais, numa conexão própria: é ao fechá-la que o painel retira o ícone.
 
 ## Decisões de engenharia
 

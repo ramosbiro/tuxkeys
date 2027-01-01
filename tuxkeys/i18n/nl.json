@@ -242,6 +242,8 @@
  "tools": "Gereedschap",
  "top": "Boven",
  "touchpad": "Touchpad",
+ "tray": "Pictogram in het systeemvak",
+ "tray_note": "Raak het pictogram naast de klok aan om het toetsenbord te tonen of te verbergen.",
  "undo": "Ongedaan maken",
  "unpin": "Losmaken",
  "update_failed": "Het is niet gelukt. Controleer je internet en probeer het opnieuw.",

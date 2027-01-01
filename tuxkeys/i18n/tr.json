@@ -242,6 +242,8 @@
  "tools": "Araçlar",
  "top": "Üst",
  "touchpad": "Dokunmatik yüzey",
+ "tray": "Bildirim alanında simge",
+ "tray_note": "Klavyeyi göstermek veya gizlemek için saatin yanındaki simgeye dokunun.",
  "undo": "Geri al",
  "unpin": "Sabitlemeyi kaldır",
  "update_failed": "Olmadı. İnterneti kontrol edin ve tekrar deneyin.",

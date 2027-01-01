@@ -242,6 +242,8 @@
  "tools": "Eszközök",
  "top": "Felül",
  "touchpad": "Érintőpad",
+ "tray": "Ikon az értesítési területen",
+ "tray_note": "Érintse meg az óra melletti ikont a billentyűzet megjelenítéséhez vagy elrejtéséhez.",
  "undo": "Visszavonás",
  "unpin": "Kitűzés megszüntetése",
  "update_failed": "Nem sikerült. Ellenőrizd az internetet, és próbáld újra.",

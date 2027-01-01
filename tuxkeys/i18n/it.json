@@ -242,6 +242,8 @@
  "tools": "Strumenti",
  "top": "In alto",
  "touchpad": "Touchpad",
+ "tray": "Icona nell’area di notifica",
+ "tray_note": "Tocca l’icona accanto all’orologio per mostrare o nascondere la tastiera.",
  "undo": "Annulla",
  "unpin": "Non fissare più",
  "update_failed": "Non ha funzionato. Controlla internet e riprova.",

@@ -242,6 +242,8 @@
  "tools": "Tööriistad",
  "top": "Üleval",
  "touchpad": "Puuteplaat",
+ "tray": "Ikoon teavitusalal",
+ "tray_note": "Klaviatuuri kuvamiseks või peitmiseks puuduta kella kõrval olevat ikooni.",
  "undo": "Võta tagasi",
  "unpin": "Vabasta",
  "update_failed": "See ei õnnestunud. Kontrolli internetti ja proovi uuesti.",

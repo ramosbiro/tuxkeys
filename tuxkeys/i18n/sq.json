@@ -242,6 +242,8 @@
  "tools": "Mjetet",
  "top": "Lart",
  "touchpad": "Touchpad",
+ "tray": "Ikonë në zonën e njoftimeve",
+ "tray_note": "Prekni ikonën pranë orës për të shfaqur ose fshehur tastierën.",
  "undo": "Zhbëj",
  "unpin": "Hiq fiksimin",
  "update_failed": "Nuk funksionoi. Kontrolloni internetin dhe provoni sërish.",

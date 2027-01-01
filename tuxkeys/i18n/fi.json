@@ -242,6 +242,8 @@
  "tools": "Työkalut",
  "top": "Ylhäällä",
  "touchpad": "Kosketuslevy",
+ "tray": "Kuvake ilmoitusalueella",
+ "tray_note": "Näytä tai piilota näppäimistö koskettamalla kellon vieressä olevaa kuvaketta.",
  "undo": "Kumoa",
  "unpin": "Irrota",
  "update_failed": "Se ei onnistunut. Tarkista internet-yhteys ja yritä uudelleen.",

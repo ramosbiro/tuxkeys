@@ -242,6 +242,8 @@
  "tools": "Herramientas",
  "top": "Arriba",
  "touchpad": "Panel táctil",
+ "tray": "Icono en el área de notificación",
+ "tray_note": "Toca el icono junto al reloj para mostrar u ocultar el teclado.",
  "undo": "Deshacer",
  "unpin": "Desfijar",
  "update_failed": "No funcionó. Comprueba internet e inténtalo de nuevo.",

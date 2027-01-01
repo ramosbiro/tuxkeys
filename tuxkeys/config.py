@@ -26,6 +26,7 @@ DEFAULTS = {
     "joy_stick": "fixed", "joy_dead": 5, "joy_precision": 13, "joy_reach": 62, "joy_tap_click": True, "joy_diagonals": 80, "joy_slide": "move", "joy_mouse": 12, "joy_shake": True, "joy_snap": False,  # dead zone and travel in % of the stick, precision in tenths
     # behavior
     "dictionaries": None, "my_words": [], "suggestions": True, "voice_key": True,  # None: the languages in use
+    "tray": False,  # the icon in the notification area
     "auto_show": None,  # None: only when the computer has a touch screen
     "recent_emoji": [], "favorite_emoji": [], "clipboard_history": True, "updates": True, "test_builds": False, "update_checked": 0, "version": "", "logins": True, "logins_never": [], "logins_browsers": False, "logins_told": False, "starts": 0, "donation_seen": False,
     "plasma_keyboard": None,  # what Plasma's own keyboard was set to before it was paused

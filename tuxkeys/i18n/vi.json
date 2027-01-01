@@ -242,6 +242,8 @@
  "tools": "Công cụ",
  "top": "Trên",
  "touchpad": "Bàn di chuột",
+ "tray": "Biểu tượng trong khu vực thông báo",
+ "tray_note": "Chạm vào biểu tượng cạnh đồng hồ để hiện hoặc ẩn bàn phím.",
  "undo": "Hoàn tác",
  "unpin": "Bỏ ghim",
  "update_failed": "Không thành công. Hãy kiểm tra internet và thử lại.",

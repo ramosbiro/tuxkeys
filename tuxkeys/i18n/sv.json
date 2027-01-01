@@ -242,6 +242,8 @@
  "tools": "Verktyg",
  "top": "Överst",
  "touchpad": "Pekplatta",
+ "tray": "Ikon i meddelandefältet",
+ "tray_note": "Tryck på ikonen bredvid klockan för att visa eller dölja tangentbordet.",
  "undo": "Ångra",
  "unpin": "Lossa",
  "update_failed": "Det gick inte. Kontrollera internet och försök igen.",

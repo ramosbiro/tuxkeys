@@ -242,6 +242,8 @@
  "tools": "Tools",
  "top": "Top",
  "touchpad": "Touchpad",
+ "tray": "Icon in the notification area",
+ "tray_note": "Touch the icon beside the clock to show or hide the keyboard.",
  "undo": "Undo",
  "unpin": "Unpin",
  "update_failed": "It did not work. Check the internet and try again.",

@@ -37,6 +37,8 @@ Baixe o pacote na [versão mais recente](https://github.com/ramosbiro/tuxkeys/re
 
 Abra o **TuxKeys** pelo menu. O mesmo ícone esconde. É um programa só, com dois ícones: o **TuxKeys Joystick** é um atalho que abre direto o [joystick](#o-joystick). Para um atalho ou botão do aparelho, use `tuxkeys toggle`.
 
+Para ter o teclado sempre à mão, ligue **Configurações → Teclas → Ícone na área de notificação**: um toque no ícone ao lado do relógio mostra ou oculta o teclado, e o botão direito abre um menu curto. O GNOME mostra esses ícones com a [extensão AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/).
+
 ## Logins
 
 ![Duas contas de uma loja na barrinha, a um toque](docs/shots/logins.webp)

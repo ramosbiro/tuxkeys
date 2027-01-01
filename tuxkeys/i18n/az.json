@@ -242,6 +242,8 @@
  "tools": "Alətlər",
  "top": "Yuxarı",
  "touchpad": "Toxunma paneli",
+ "tray": "Bildiriş sahəsində nişan",
+ "tray_note": "Klaviaturanı göstərmək və ya gizlətmək üçün saatın yanındakı nişana toxunun.",
  "undo": "Geri al",
  "unpin": "Bərkitməni ləğv et",
  "update_failed": "Alınmadı. İnterneti yoxlayın və yenidən cəhd edin.",

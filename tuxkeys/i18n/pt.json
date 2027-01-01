@@ -242,6 +242,8 @@
  "tools": "Ferramentas",
  "top": "Em cima",
  "touchpad": "Touchpad",
+ "tray": "Ícone na área de notificação",
+ "tray_note": "Toque no ícone ao lado do relógio para mostrar ou ocultar o teclado.",
  "undo": "Desfazer",
  "unpin": "Desafixar",
  "update_failed": "Não foi possível atualizar. Verifique a conexão e tente novamente.",

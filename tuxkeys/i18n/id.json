@@ -242,6 +242,8 @@
  "tools": "Alat",
  "top": "Atas",
  "touchpad": "Touchpad",
+ "tray": "Ikon di area notifikasi",
+ "tray_note": "Sentuh ikon di samping jam untuk menampilkan atau menyembunyikan papan ketik.",
  "undo": "Urungkan",
  "unpin": "Lepas sematan",
  "update_failed": "Tidak berhasil. Periksa internet dan coba lagi.",

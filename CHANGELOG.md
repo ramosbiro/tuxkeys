@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.6.0 (2027-01-01)
+
+- **Icon in the notification area**, beside the clock: a touch shows or hides the keyboard. The right button opens a short menu with the keyboard, the gamepad and the settings. Turn it on in Settings, Keys, the first option. TuxKeys then waits in the background from the login on.
+- The icon follows the colors of the panel. It works in KDE Plasma and in the other desktops that show these icons; GNOME needs the AppIndicator extension, and the settings have the link there.
+- "Show when a text field is touched" is now beside it, at the top of the page.
+
 ## 0.5.4 (2026-12-31)
 
 - Clearer wording in Portuguese.

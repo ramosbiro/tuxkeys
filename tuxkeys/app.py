@@ -21,6 +21,7 @@ from .focus import FocusWatcher  # noqa: E402
 from .i18n import _  # noqa: E402
 from .rival import PlasmaKeyboard  # noqa: E402
 from .loginbar import LoginBar  # noqa: E402
+from .tray import Tray  # noqa: E402
 from .update import Updater  # noqa: E402
 from .settings import SettingsWindow  # noqa: E402
 from .uinput import UInputError, VirtualGamepad, VirtualKeyboard, VirtualMouse, VirtualTouchpad  # noqa: E402
@@ -161,6 +162,9 @@ class App(Gtk.Application):
         if self.auto_show:
             self.set_auto_show(True, remember=False)
             self.rival.pause()
+        self.tray = Tray(self.toggle, self._tray_menu)
+        if self.config["tray"]:
+            self.set_tray(True, remember=False)
         if not source.watch(self.window.refresh_layout):
             GLib.timeout_add(700, self.window.refresh_layout)
         fitted = Gio.SimpleAction.new("fitted", GLib.VariantType.new("s"))
@@ -191,19 +195,25 @@ class App(Gtk.Application):
             self.quit()
         elif command == "hide":
             self.window.hide()
-        elif command == "toggle" and self.window.get_visible():
-            self.window.hide()
+        elif command == "toggle":
+            self.toggle()
         elif command == "settings":
             self.show()
             self.open_settings()
         elif command == "gamepad":
-            if self.joystick and self.joystick.get_visible():
-                self.close_joystick(back=False)
-            else:
-                self.open_joystick()
+            self.toggle_joystick()
         elif "--background" not in words:
             self.show()
         return 0
+
+    def toggle(self):
+        self.window.hide() if self.window.get_visible() else self.show()
+
+    def toggle_joystick(self):
+        if self.joystick and self.joystick.get_visible():
+            self.close_joystick(back=False)
+        else:
+            self.open_joystick()
 
     def _game_mode_service(self):
         """Where there is a game mode of Steam, the service that brings TuxKeys there is put in place (gamemode.py)."""
@@ -270,6 +280,7 @@ class App(Gtk.Application):
 
     def do_shutdown(self):
         if self.device:
+            self.tray.stop()
             if self.joystick:
                 self.joystick.pad.cancel()
             self.gamepad.close()
@@ -293,10 +304,25 @@ class App(Gtk.Application):
         return any(seat.get_capabilities() & Gdk.SeatCapabilities.TOUCH for seat in Gdk.Display.get_default().list_seats())
 
     def set_auto_show(self, active, remember=True):
-        """Opening by itself needs TuxKeys waiting in the background from the login on."""
         if remember:
             self.config.change(auto_show=active)
         (self.watcher.start if active or self.config["logins"] else self.watcher.stop)()
+        self._wait_from_login(active or self.config["tray"])
+
+    def set_tray(self, active, remember=True):
+        """The icon in the notification area (tray.py)."""
+        if remember:
+            self.config.change(tray=active)
+        (self.tray.start if active else self.tray.stop)()
+        self._wait_from_login(active or self.auto_show)
+
+    def _tray_menu(self):
+        return [(_("joy_keyboard"), self.toggle, self.window.get_visible()),
+                (_("joystick"), self.toggle_joystick, bool(self.joystick and self.joystick.get_visible())),
+                None, (_("settings"), self.open_settings, None), (_("quit"), self.quit, None)]
+
+    def _wait_from_login(self, active):
+        """Opening by itself and the icon need TuxKeys waiting in the background from the login on."""
         path = os.path.join(GLib.get_user_config_dir(), "autostart", APP_ID + ".desktop")
         try:
             if active and not os.path.exists(path):

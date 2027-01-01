@@ -242,6 +242,8 @@
  "tools": "Offer",
  "top": "Brig",
  "touchpad": "Pad cyffwrdd",
+ "tray": "Eicon yn yr ardal hysbysu",
+ "tray_note": "Cyffyrddwch â’r eicon wrth ymyl y cloc i ddangos neu guddio’r bysellfwrdd.",
  "undo": "Dadwneud",
  "unpin": "Dadbinio",
  "update_failed": "Ni weithiodd. Gwiriwch y rhyngrwyd a rhowch gynnig arall arni.",

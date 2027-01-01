@@ -242,6 +242,8 @@
  "tools": "Outils",
  "top": "Haut",
  "touchpad": "Pavé tactile",
+ "tray": "Icône dans la zone de notification",
+ "tray_note": "Touchez l’icône près de l’horloge pour afficher ou masquer le clavier.",
  "undo": "Annuler",
  "unpin": "Désépingler",
  "update_failed": "Ça n’a pas marché. Vérifiez Internet et réessayez.",

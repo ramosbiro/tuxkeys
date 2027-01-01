@@ -242,6 +242,8 @@
  "tools": "Nástroje",
  "top": "Nahoře",
  "touchpad": "Touchpad",
+ "tray": "Ikona v oznamovací oblasti",
+ "tray_note": "Klepnutím na ikonu vedle hodin klávesnici zobrazíte nebo skryjete.",
  "undo": "Zpět",
  "unpin": "Odepnout",
  "update_failed": "Nepovedlo se. Zkontrolujte internet a zkuste to znovu.",

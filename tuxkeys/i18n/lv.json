@@ -242,6 +242,8 @@
  "tools": "Rīki",
  "top": "Augšā",
  "touchpad": "Skārienpaliktnis",
+ "tray": "Ikona paziņojumu apgabalā",
+ "tray_note": "Pieskarieties ikonai blakus pulkstenim, lai parādītu vai paslēptu tastatūru.",
  "undo": "Atsaukt",
  "unpin": "Atspraust",
  "update_failed": "Neizdevās. Pārbaudiet internetu un mēģiniet vēlreiz.",

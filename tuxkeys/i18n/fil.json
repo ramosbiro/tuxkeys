@@ -242,6 +242,8 @@
  "tools": "Mga tool",
  "top": "Itaas",
  "touchpad": "Touchpad",
+ "tray": "Icon sa notification area",
+ "tray_note": "Pindutin ang icon sa tabi ng orasan para ipakita o itago ang keyboard.",
  "undo": "I-undo",
  "unpin": "I-unpin",
  "update_failed": "Hindi ito gumana. Tingnan ang internet at subukan muli.",

@@ -242,6 +242,8 @@
  "tools": "Alati",
  "top": "Gore",
  "touchpad": "Dodirna ploha",
+ "tray": "Ikona u području obavijesti",
+ "tray_note": "Dodirnite ikonu pokraj sata za prikaz ili skrivanje tipkovnice.",
  "undo": "Poništi",
  "unpin": "Otkvači",
  "update_failed": "Nije uspjelo. Provjerite internet i pokušajte ponovno.",

@@ -242,6 +242,8 @@
  "tools": "Ferramientes",
  "top": "Arriba",
  "touchpad": "Panel táctil",
+ "tray": "Iconu nel área d’avisos",
+ "tray_note": "Toca l’iconu xunto al reló p’amosar o anubrir el tecláu.",
  "undo": "Desfacer",
  "unpin": "Desfixar",
  "update_failed": "Nun funcionó. Comprueba internet y volvi probar.",

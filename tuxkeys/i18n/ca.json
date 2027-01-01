@@ -242,6 +242,8 @@
  "tools": "Eines",
  "top": "A dalt",
  "touchpad": "Ratolí tàctil",
+ "tray": "Icona a l’àrea de notificació",
+ "tray_note": "Toca la icona al costat del rellotge per mostrar o amagar el teclat.",
  "undo": "Desfés",
  "unpin": "No fixis",
  "update_failed": "No ha funcionat. Comprova internet i torna-ho a provar.",

@@ -1,5 +1,6 @@
 """The settings window. It opens above the keyboard, which changes while you choose."""
 import colorsys
+import os
 import time
 
 import cairo
@@ -557,7 +558,12 @@ class SettingsWindow(Gtk.Window):
 
     def _keys(self):
         page, config = box(16), self.config
-        # first: which keyboard the game mode of Steam opens (gamemode.py); it takes effect at once
+        # first: how the keyboard is called
+        opening = [self._switch(_("tray"), config["tray"], self.app.set_tray), label(_("tray_note"), "soft", wrap=True)]
+        if "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():  # the only one that shows these icons through an extension
+            opening.append(Gtk.LinkButton(uri="https://extensions.gnome.org/extension/615/appindicator-support/", label="GNOME: AppIndicator", halign=Gtk.Align.START))
+        page.pack_start(card(*opening, self._switch(_("auto_show"), self.app.auto_show, self.app.set_auto_show)), False, False, 0)
+        # which keyboard the game mode of Steam opens (gamemode.py); it takes effect at once
         page.pack_start(card(label(_("game_keyboard"), "heading"),
                              self._choice([("tuxkeys", "TuxKeys"), ("steam", _("steam_keyboard"))], config.get("game_keyboard", "tuxkeys"), lambda v: config.change(game_keyboard=v)),
                              label(_("game_keyboard_note"), "soft", wrap=True)), False, False, 0)
@@ -577,7 +583,6 @@ class SettingsWindow(Gtk.Window):
                              self._switch(_("enlarge"), config["enlarge"], lambda v: self._look(enlarge=v)),
                              self._switch(_("hold_accents"), config["hold_accents"], lambda v: config.change(hold_accents=v)),
                              self._switch(_("swipe_space"), config["swipe_space"], lambda v: config.change(swipe_space=v))), False, False, 0)
-        page.pack_start(card(self._switch(_("auto_show"), self.app.auto_show, self.app.set_auto_show)), False, False, 0)
         def remember(active):
             config.change(clipboard_history=active)
             self.keyboard.clipboard.follow()
@@ -1031,6 +1036,7 @@ class SettingsWindow(Gtk.Window):
             self.keyboard.clipboard.load()
             self.keyboard.refresh_emoji()
             self.keyboard.place()
+            self.app.set_tray(self.config["tray"])
             self.app.open_settings("backup", fresh=True)
             self.app.settings.backup_result.set_text(_("restore_done"))
         buttons, keep, back = box(10, True), Gtk.Button(label=_("backup_save")), Gtk.Button(label=_("backup_restore"))

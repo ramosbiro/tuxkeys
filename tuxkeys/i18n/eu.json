@@ -242,6 +242,8 @@
  "tools": "Tresnak",
  "top": "Goian",
  "touchpad": "Ukipen-panela",
+ "tray": "Ikonoa jakinarazpen-eremuan",
+ "tray_note": "Ukitu erloju ondoko ikonoa teklatua erakusteko edo ezkutatzeko.",
  "undo": "Desegin",
  "unpin": "Askatu",
  "update_failed": "Ez du funtzionatu. Egiaztatu internet eta saiatu berriro.",

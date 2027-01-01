@@ -242,6 +242,8 @@
  "tools": "Verkfæri",
  "top": "Efst",
  "touchpad": "Snertiflötur",
+ "tray": "Táknmynd á tilkynningasvæðinu",
+ "tray_note": "Snertu táknið við klukkuna til að sýna eða fela lyklaborðið.",
  "undo": "Afturkalla",
  "unpin": "Losa",
  "update_failed": "Það tókst ekki. Athugaðu netið og reyndu aftur.",
