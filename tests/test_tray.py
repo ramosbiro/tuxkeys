@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest import mock
 
@@ -47,3 +48,7 @@ class TrayTest(unittest.TestCase):
         for interface in Gio.DBusNodeInfo.new_for_xml(XML).interfaces:
             for one in interface.properties:
                 self.assertEqual(self.tray._property(None, None, None, interface.name, one.name).get_type_string(), one.signature)
+
+    def test_the_drawing_comes_with_the_program(self):
+        from tuxkeys import tray
+        self.assertTrue(os.path.exists(os.path.join(tray.FOLDER, tray.ICON + ".svg")))

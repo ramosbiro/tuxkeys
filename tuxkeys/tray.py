@@ -6,9 +6,10 @@ import os
 
 from gi.repository import Gio, GLib
 
-from . import APP_ID
 from .i18n import _
 
+FOLDER = os.path.dirname(os.path.realpath(__file__))  # the drawing lives with the program: an update of a copy in the home folder brings only this folder
+ICON = "tuxkeystray-symbolic"  # a name of its own: after io.github... the desktop would take the colorful icon of the menu
 ITEM, MENU = "/StatusNotifierItem", "/StatusNotifierItem/Menu"
 WATCHER = "org.kde.StatusNotifierWatcher"
 XML = """<node>
@@ -42,9 +43,6 @@ class Tray:
 
     def __init__(self, toggle, entries):
         self._toggle, self._entries, self._bus, self._watch, self._revision = toggle, entries, None, 0, 0
-        # An icon that came with an update is not in the cache of a running desktop: say where it is.
-        icons = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "icons")
-        self._icons = icons if os.path.isdir(icons) else ""
 
     def start(self):
         if self._bus:
@@ -74,7 +72,7 @@ class Tray:
         if interface == "com.canonical.dbusmenu":
             return {"Version": GLib.Variant("u", 3), "Status": GLib.Variant("s", "normal"), "TextDirection": GLib.Variant("s", "ltr"), "IconThemePath": GLib.Variant("as", [])}[name]
         return {"Category": GLib.Variant("s", "Hardware"), "Id": GLib.Variant("s", "tuxkeys"), "Title": GLib.Variant("s", "TuxKeys"), "Status": GLib.Variant("s", "Active"),
-                "IconName": GLib.Variant("s", APP_ID + "-symbolic"), "IconThemePath": GLib.Variant("s", self._icons), "ToolTip": GLib.Variant("(sa(iiay)ss)", ("", [], "TuxKeys", "")),
+                "IconName": GLib.Variant("s", ICON), "IconThemePath": GLib.Variant("s", FOLDER), "ToolTip": GLib.Variant("(sa(iiay)ss)", ("", [], "TuxKeys", "")),
                 "ItemIsMenu": GLib.Variant("b", False), "Menu": GLib.Variant("o", MENU)}[name]
 
     # ---- the menu ----------------------------------------------------------

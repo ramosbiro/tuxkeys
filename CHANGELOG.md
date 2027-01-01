@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.6.1 (2027-01-01)
+
+- The icon in the notification area has its drawing also in a copy in the home folder that was updated by itself. It was showing the colorful icon of the menu.
+
 ## 0.6.0 (2027-01-01)
 
 - **Icon in the notification area**, beside the clock: a touch shows or hides the keyboard. The right button opens a short menu with the keyboard, the gamepad and the settings. Turn it on in Settings, Keys, the first option. TuxKeys then waits in the background from the login on.

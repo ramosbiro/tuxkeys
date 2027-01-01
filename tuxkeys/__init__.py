@@ -1,3 +1,3 @@
 """TuxKeys: a full on-screen keyboard for Linux."""
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 APP_ID = "io.github.ramosbiro.TuxKeys"
