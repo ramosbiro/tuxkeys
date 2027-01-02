@@ -1,4 +1,5 @@
 """Notices which field gets the focus, through the accessibility bus (AT-SPI), and tells what kind of field it is."""
+import time
 from collections import namedtuple
 from urllib.parse import urlsplit
 
@@ -19,10 +20,15 @@ class FocusWatcher:
     """`callback(field, text)` at each change of focus, with what the field before had if `reads(field)` wanted it.
     The methods ask about the field that has the focus now."""
 
-    EVENTS = ("object:state-changed:focused", "window:deactivate", "document:load-complete")
+    EVENTS = ("object:state-changed:focused", "window:activate", "window:deactivate", "document:load-complete")
 
     def __init__(self, callback, reads=lambda field: False):
         self._callback, self._reads, self._listener, self._source, self.field = callback, reads, None, None, ELSEWHERE
+        self._front = 0  # when a window or a page opened: the cursor may go to a field by itself
+
+    @property
+    def by_itself(self):
+        return time.monotonic() - self._front < 1.2
 
     def start(self):
         if self._listener:
@@ -50,6 +56,8 @@ class FocusWatcher:
 
     def _event(self, event, *_data):
         try:
+            if event.type.startswith(("window:activate", "document:load")):
+                self._front = time.monotonic()
             if event.type.startswith("object:state-changed"):
                 if event.detail1 and event.source:
                     self._change(event.source, self._describe(event.source))
@@ -109,6 +117,13 @@ class FocusWatcher:
             return count if count >= 0 else None
         except GLib.Error:
             return None
+
+    def goes_on(self):
+        """Does Enter start another line in it? So it is in texts and terminals."""
+        try:
+            return bool(self._source) and (self._source.get_role() == self._atspi.Role.TERMINAL or self._source.get_state_set().contains(self._atspi.StateType.MULTI_LINE))
+        except GLib.Error:
+            return False
 
     def text(self):
         """What is written in it. Never asked of a password field."""

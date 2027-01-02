@@ -17,6 +17,7 @@ from . import APP_ID, __version__, layouts  # noqa: E402
 from .arrange import Arranger  # noqa: E402
 from .board import Board  # noqa: E402
 from .config import Config  # noqa: E402
+from .fields import Fields  # noqa: E402
 from .focus import FocusWatcher  # noqa: E402
 from .i18n import _  # noqa: E402
 from .lift import Lift  # noqa: E402
@@ -160,9 +161,11 @@ class App(Gtk.Application):
         self.set_logins(self.config["logins"], remember=False)
         self.rival = PlasmaKeyboard(self.config)
         self.rival.resume()  # in case the last run ended badly
+        self.fields, self._leaving = Fields(self, self.config), 0
         if self.auto_show:
             self.set_auto_show(True, remember=False)
-            self.rival.pause()
+            if not self.fields.on:
+                self.rival.pause()
         self.tray = Tray(self.toggle, self._tray_menu)
         if self.config["tray"]:
             self.set_tray(True, remember=False)
@@ -174,6 +177,9 @@ class App(Gtk.Application):
         free = Gio.SimpleAction.new("free", GLib.VariantType.new("s"))
         free.connect("activate", lambda _a, value: self.window.set_free(int(value.unpack())))
         self.add_action(free)
+        front = Gio.SimpleAction.new("front", GLib.VariantType.new("s"))
+        front.connect("activate", lambda _a, value: self.fields.front(value.unpack()))
+        self.add_action(front)
         for name in ("donate", "donate-later"):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda a, _p: (self.withdraw_notification("donate"), a.get_name() == "donate" and self.donate()))
@@ -236,7 +242,8 @@ class App(Gtk.Application):
             self.window.drawn, self._opened = False, time.monotonic()
             if again:
                 self.later(2000, lambda: self.window.get_visible() and not self.window.drawn and self.show(again - 1))
-            self.rival.pause()
+            if not self.fields.on:
+                self.rival.pause()
             self.window.refresh_emoji()
             self.window._shown = True
             self.window.place()
@@ -280,6 +287,8 @@ class App(Gtk.Application):
         self.show()
 
     def keyboard_hidden(self):
+        self.field_kept()
+        self.fields.rest()
         if self.playing:
             self.later(50, self.open_joystick)
 
@@ -293,6 +302,7 @@ class App(Gtk.Application):
             self.window.pad.cancel()
             self.arranger.restore()
             self.lift.close()
+            self.fields.stop()
             self.rival.resume()
             self.mouse.close()
             self.touchpad.close()
@@ -312,6 +322,7 @@ class App(Gtk.Application):
     def set_auto_show(self, active, remember=True):
         if remember:
             self.config.change(auto_show=active)
+        (self.fields.start if active else self.fields.stop)()
         (self.watcher.start if active or self.config["logins"] else self.watcher.stop)()
         self._wait_from_login(active or self.config["tray"])
 
@@ -347,10 +358,33 @@ class App(Gtk.Application):
         return path if os.path.basename(path) == "tuxkeys" and path.startswith(os.path.expanduser("~") + os.sep) else "tuxkeys"
 
     def _field_focused(self, field, text):
-        if field.editable and self.auto_show and not (self.joystick and self.joystick.get_visible()):
+        if self.auto_show and not self.fields.knows:  # programs that say nothing to KWin, and the other desktops
+            if not field.editable:
+                self.field_left()
+            elif self.window.get_visible() or not (self.fields.by_itself or self.watcher.by_itself):
+                self.field_touched()
+        self.logins.moved(field, text)
+
+    def field_touched(self):
+        """A finger on a text field: the keyboard comes up, or stays."""
+        self.field_kept()
+        if self.auto_show and not (self.joystick and self.joystick.get_visible()):
             self.show()
             self.later(500, lambda: self.window.get_visible() and self.watcher.reveal())  # the window may be smaller now
-        self.logins.moved(field, text)
+
+    def field_kept(self):
+        self._leaving += 1
+
+    def field_left(self):
+        """It goes down, unless another field follows right away. The settings keep it: what changes there is seen in it."""
+        self._leaving += 1
+        if self.auto_show and self.window.get_visible() and not self.playing and not self.settings:
+            self.later(220, lambda turn=self._leaving: turn == self._leaving and self.window.get_visible() and self.window.hide())
+
+    def entered(self):
+        """Enter was touched. It ends the writing where there is a single line; a text or a terminal goes on."""
+        if self.auto_show and not getattr(self, "covers_screen", False) and not self.playing and not self.config["game"] and not self.fields.terminal and not self.watcher.goes_on():
+            self.later(120, lambda: self.window.get_visible() and self.window.hide())  # the program gets the key first
 
     def set_logins(self, active, remember=True):
         if remember:

@@ -4,7 +4,7 @@
 
 TuxKeys is a complete on-screen keyboard for Linux, which is also a touchpad and a gamepad. The hard part is Wayland: by design, an ordinary program cannot send keys to another one, stay above everything or know which field has the focus. TuxKeys types through a virtual device of the kernel and uses the interface that each desktop offers for the rest.
 
-This document describes version 0.6.2.
+This document describes version 0.7.0.
 
 ## Stack
 
@@ -16,6 +16,7 @@ This document describes version 0.6.2.
 | Keys, mouse, touchpad and gamepad | uinput, through ioctl | The system sees ordinary devices, in Wayland, in X11 and in games |
 | Layouts | libxkbcommon (through ctypes) and the XKB database | The same source that the desktop uses to interpret the keys |
 | Focused field | AT-SPI, the accessibility bus | Tells the type and the address of the field that was touched |
+| Touch on a field | KWin, over D-Bus | Tells when a text field is in use and if the last thing used was a touch screen. The touches themselves are never read |
 | Logins | Secret Service over D-Bus | Passwords stay in the keyring of the system |
 | Voice typing | Vosk, loaded through ctypes | Recognition on the computer itself |
 | Word suggestions | Frequency lists compressed with gzip | Works offline, with a binary search in memory |

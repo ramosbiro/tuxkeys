@@ -4,7 +4,7 @@
 
 O TuxKeys é um teclado completo na tela para Linux, que também é touchpad e joystick. A parte difícil é o Wayland: por projeto, um programa comum não pode enviar teclas a outro, ficar acima de tudo nem saber qual campo tem o foco. O TuxKeys digita por um dispositivo virtual do kernel e, para o resto, usa a interface que cada ambiente oferece.
 
-Este documento descreve a versão 0.6.2.
+Este documento descreve a versão 0.7.0.
 
 ## Stack
 
@@ -16,6 +16,7 @@ Este documento descreve a versão 0.6.2.
 | Teclas, mouse, touchpad e joystick | uinput, por ioctl | O sistema vê dispositivos comuns, no Wayland, no X11 e nos jogos |
 | Layouts | libxkbcommon (por ctypes) e a base XKB | A mesma fonte que o ambiente usa para interpretar as teclas |
 | Campo com foco | AT-SPI, o barramento de acessibilidade | Informa o tipo e o endereço do campo tocado |
+| Toque num campo | KWin, por D-Bus | Informa quando um campo de texto está em uso e se o último comando veio da tela de toque. Os toques em si nunca são lidos |
 | Logins | Secret Service por D-Bus | As senhas ficam no cofre do sistema |
 | Ditado por voz | Vosk, carregado por ctypes | Reconhecimento no próprio computador |
 | Sugestão de palavras | Listas de frequência compactadas com gzip | Funciona sem internet, com busca binária na memória |

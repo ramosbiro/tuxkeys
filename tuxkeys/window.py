@@ -993,7 +993,10 @@ class KeyboardWindow(Gtk.Window):
         elif action:
             {"@layout": self.next_layout, "@size": self.toggle_width, "@settings": self.app.open_settings, "@hide": self.hide, "@smile": self.toggle_emoji}[action]()
         else:
+            ended = self.board.holds(pointer) in ("ENTER", "KPENTER") and not self.board.wanted()
             self.board.release(pointer)
+            if ended:
+                self.app.entered()
         self.area.queue_draw()
 
     def _glide(self, _widget, _clock):

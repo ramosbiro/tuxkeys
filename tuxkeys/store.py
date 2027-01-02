@@ -19,7 +19,7 @@ PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 LARGEST = 30_000_000     # bytes in one sticker
 WIDEST = 2560            # pixels of a background: photos of a phone are far larger than any keyboard
 MOST = 1_000_000_000     # bytes in a whole backup, unpacked
-PRIVATE = ("plasma_keyboard", "starts")   # belong to this computer, not to the user
+PRIVATE = ("plasma_keyboard", "input_method", "starts")   # belong to this computer, not to the user
 
 
 class NotABackup(Exception):

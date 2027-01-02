@@ -2,6 +2,14 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.7.0 (2027-01-01)
+
+- **The keyboard follows the finger, like on a phone**, in KDE Plasma 6 on Wayland. A text field that is touched shows it, and anything that takes the cursor out of the field hides it. A program that opens with the cursor already in a field no longer brings the keyboard, and neither does a click of the mouse.
+- **Enter hides it** where there is a single line, as in a search or an address. In a text of many lines and in a terminal it stays.
+- A new touch on the same field shows it again.
+- KWin is the one that tells when a field is in use and if it was a finger. TuxKeys registers itself there as the keyboard of the screen while this option is on, and gives the previous one back when it is off. Input methods such as Fcitx and IBus are left as they are.
+- Programs that say nothing to KWin, and the other desktops, go on as before through the accessibility bus, now also without opening by itself when a window opens.
+
 ## 0.6.2 (2027-01-01)
 
 - **The keyboard no longer stays under the start menu** in KDE Plasma 6 on Wayland: it is above the menus of the panel.
